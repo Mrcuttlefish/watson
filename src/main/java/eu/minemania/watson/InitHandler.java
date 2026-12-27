@@ -7,6 +7,7 @@ import eu.minemania.watson.event.KeyCallbacks;
 import eu.minemania.watson.compat.VersionRenderHandler;
 import eu.minemania.watson.event.WorldLoadListener;
 import eu.minemania.watson.gui.GuiConfigs;
+import eu.minemania.watson.render.OverlayRenderer;
 import eu.minemania.watson.scheduler.ClientTickHandler;
 import fi.dy.masa.malilib.config.ConfigManager;
 import fi.dy.masa.malilib.event.InputEventHandler;
@@ -36,7 +37,7 @@ public class InitHandler implements IInitializationHandler
         TickHandler.getInstance().registerClientTickHandler(new ClientTickHandler());
 
         IRenderer renderer = new VersionRenderHandler();
-        RenderEventHandler.getInstance().registerInGameGuiRenderer(renderer);
+        RenderEventHandler.getInstance().registerInGameGuiRenderer(new OverlayRenderer());
         RenderEventHandler.getInstance().registerWorldLastRenderer(renderer);
 
         WorldLoadListener listener = new WorldLoadListener();

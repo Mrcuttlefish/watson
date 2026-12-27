@@ -1,5 +1,6 @@
 package eu.minemania.watson.gui;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.google.common.collect.ImmutableList;
 import eu.minemania.watson.data.DataManager;
 import eu.minemania.watson.db.LedgerInfo;
@@ -35,7 +36,7 @@ public class GuiLedger extends GuiBase
     protected GuiTextFieldInteger textFieldPages;
     protected LedgerInfo ledgerInfo = new LedgerInfo(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), "", "", "", 0, 0, 0, 0, LedgerMode.INSPECT, 10, RolledbackMode.IGNORED);
 
-    protected GuiLedger()
+    public GuiLedger()
     {
         this.title = StringUtils.translate("watson.gui.title.ledger", DataManager.getLedgerVersion());
         this.ledgerInfo = DataManager.getLedgerInfo() == null ? this.ledgerInfo : DataManager.getLedgerInfo();
@@ -915,9 +916,7 @@ public class GuiLedger extends GuiBase
             if (this.type == ButtonType.MAIN_MENU)
             {
                 this.parent.setLedgerInfo();
-                GuiMainMenu gui = new GuiMainMenu();
-                gui.setParent(parent.getParent());
-                GuiBase.openGui(gui);
+                GuiBase.openGui(new GuiMainMenu());
                 return;
             }
 
@@ -1001,7 +1000,7 @@ public class GuiLedger extends GuiBase
         @Override
         public void actionPerformedWithButton(ButtonBase button, int mouseButton)
         {
-            LedgerMode mode = parent.ledgerInfo.getLedgerMode().cycle(mouseButton == 0);
+            LedgerMode mode = parent.ledgerInfo.getLedgerMode().cycle(mouseButton == InputConstants.MOUSE_BUTTON_LEFT);
             parent.ledgerInfo.setLedgerMode(mode);
             parent.initGui();
         }
@@ -1067,7 +1066,7 @@ public class GuiLedger extends GuiBase
         @Override
         public void actionPerformedWithButton(ButtonBase button, int mouseButton)
         {
-            RolledbackMode mode = parent.ledgerInfo.getRolledBack().cycle(mouseButton == 0);
+            RolledbackMode mode = parent.ledgerInfo.getRolledBack().cycle(mouseButton == InputConstants.MOUSE_BUTTON_LEFT);
             parent.ledgerInfo.setRolledBack(mode);
             parent.initGui();
         }

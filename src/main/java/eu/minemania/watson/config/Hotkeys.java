@@ -27,6 +27,7 @@ public class Hotkeys
     public static final ConfigHotkey KEYBIND_WATSON_CLEAR = new ConfigHotkey("watsonClear", "", "watson.hotkey.keybind_watson_clear.description");
     public static final ConfigHotkey OPEN_GUI_MAIN_MENU = new ConfigHotkey("openGuiMainMenu", "L", KeybindSettings.RELEASE_EXCLUSIVE, "watson.hotkey.open_gui_main_menu.description");
     public static final ConfigHotkey OPEN_GUI_SETTINGS = new ConfigHotkey("openGuiSettings", "L,C", "watson.hotkey.open_gui_settings.description");
+    public static final ConfigHotkey OPEN_GUI_VIEWER = new ConfigHotkey("openGuiViewer", "L,V", "watson.hotkey.open_gui_viewer.description");
 
     public static final List<ConfigHotkey> HOTKEY_LIST = ImmutableList.of(
             KEYBIND_AUTO_PAGE,
@@ -43,6 +44,7 @@ public class Hotkeys
             KEYBIND_TP_PREV_ANNO,
             KEYBIND_WATSON_CLEAR,
             OPEN_GUI_MAIN_MENU,
-            OPEN_GUI_SETTINGS
+            OPEN_GUI_SETTINGS,
+            OPEN_GUI_VIEWER
     );
 }

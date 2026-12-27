@@ -1,8 +1,9 @@
 package eu.minemania.watson.db;
 
+import java.time.DateTimeException;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.Calendar;
-import java.util.TimeZone;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -13,7 +14,7 @@ public class TimeStamp
     protected static final int MS_PER_HOUR = 60 * 60 * 1000;
     protected static final Pattern HOURS_AGO_TIME = Pattern.compile("(\\d+.\\d+)/(\\w) ago");
     protected static final Pattern DATE_HOUR = Pattern.compile("(\\d+)-(\\d+) (\\d+):(\\d+)");
-    protected static final Pattern ABSOLUTE_TIME = Pattern.compile("(\\d{1,4})-(\\d{1,2})-(\\d{1,2}) (\\d{1,2}):(\\d{2}):(\\d{2})(?: (\\w+))?");
+    protected static final Pattern ABSOLUTE_TIME = Pattern.compile("(\\d{1,4})-(\\d{1,2})-(\\d{1,2}) (\\d{1,2}):(\\d{2}):(\\d{2})(?: ([\\w+:-]+))?");
     protected static final Pattern TIME_PRISM = Pattern.compile("(?:(?<day>\\d+)d)?(?:(?<hour>\\d+)h)?(?:(?<min>\\d+)m)?\\sago");
     protected static final Pattern TIME_SINGLE_PRISM = Pattern.compile("(?<year>\\d{1,4})/(?<month>\\d{1,2})/(?<day>\\d{1,2}) (?<hour>\\d{1,2}):(?<min>\\d{2}):(?<sec>\\d{2})(?<merid>\\w+)?");
     protected static final Pattern DATE_HOUR_SECOND = Pattern.compile("(?<month>\\d+)-(?<day>\\d+) (?<hour>\\d+):(?<min>\\d+):(?<sec>\\d+)");
@@ -39,34 +40,41 @@ public class TimeStamp
         if (!hoverTime.isEmpty() && timezone.isEmpty())
         {
             _time.set(year, month - 1, dayOfMonth, hour, minute, second);
+            _time.set(Calendar.MILLISECOND, 0);
             return _time.getTimeInMillis();
         }
-        TimeZone zone = null;
-        if (!hoverTime.isEmpty() && !ZoneId.getAvailableZoneIds().contains(timezone))
-        {
-            try
-            {
-                Timezone time = Timezone.valueOf(timezone);
-                zone = TimeZone.getTimeZone(ZoneId.of(time.getOffset()));
-            }
-            catch (Exception e)
-            {
-                if (!timeCP.equals(""))
-                {
-                    return timeCP(timeCP);
-                }
-            }
-        }
+        ZoneId zone = getZone(timezone);
         if (zone == null)
         {
-            zone = TimeZone.getTimeZone(timezone);
+            // Not as accurate, but better than a time that is hours off
+            return timeCP.isEmpty() ? toMillis(year, month, dayOfMonth, hour, minute, second, "", hoverTime.isEmpty() ? " " : hoverTime, "") : timeCP(timeCP);
         }
-        if (!timezone.equals(""))
+        return ZonedDateTime.of(year, month, dayOfMonth, hour, minute, second, 0, zone).toInstant().toEpochMilli();
+    }
+
+    /** Returns null when the time zone is not known */
+    static ZoneId getZone(String timezone)
+    {
+        if (timezone.isEmpty())
         {
-            _time.setTimeZone(zone);
+            return ZoneId.systemDefault();
         }
-        _time.set(year, month - 1, dayOfMonth, hour, minute, second);
-        return _time.getTimeInMillis();
+        try
+        {
+            return ZoneId.of(Timezone.valueOf(timezone).getOffset());
+        }
+        catch (IllegalArgumentException ignored)
+        {
+        }
+        try
+        {
+            // Names like CET and UTC, or an offset like +03
+            return ZoneId.of(timezone);
+        }
+        catch (DateTimeException e)
+        {
+            return null;
+        }
     }
 
     public static long toMillis(int[] ymd, int hour, int minute, int second)
@@ -215,9 +223,13 @@ public class TimeStamp
             int minute = Integer.parseInt(prismSingleTime.group("min"));
             int second = Integer.parseInt(prismSingleTime.group("sec"));
             String merid = prismSingleTime.group("merid");
-            if (merid.equals("pm"))
+            if (merid.equalsIgnoreCase("pm") && hour < 12)
             {
                 hour += 12;
+            }
+            else if (merid.equalsIgnoreCase("am") && hour == 12)
+            {
+                hour = 0;
             }
             if (year != 0 && year < 100)
             {
@@ -242,6 +254,24 @@ public class TimeStamp
 
     public enum Timezone
     {
+        // Newer versions of Java don't know the first ones by their short name anymore
+        EST("GMT-5"),
+        MST("GMT-7"),
+        HST("GMT-10"),
+        CST("GMT-6"),
+        PST("GMT-8"),
+        AKST("GMT-9"),
+        AST("GMT-4"),
+        NST("GMT-03:30"),
+        AEST("GMT+10"),
+        ACST("GMT+09:30"),
+        ACWST("GMT+08:45"),
+        NZST("GMT+12"),
+        JST("GMT+9"),
+        KST("GMT+9"),
+        SGT("GMT+8"),
+        BRT("GMT-3"),
+        SAST("GMT+2"),
         CEST("GMT+2"),
         PDT("GMT-7"),
         BST("GMT+1"),
@@ -268,10 +298,10 @@ public class TimeStamp
         HDT("GMT-9"),
         HOVST("GMT+8"),
         IDT("GMT+3"),
-        IRDT("GMT+4:30"),
+        IRDT("GMT+04:30"),
         LHDT("GMT+11"),
         MSD("GMT+4"),
-        NDT("GMT-2:30"),
+        NDT("GMT-02:30"),
         NFDT("GMT+12"),
         NZDT("GMT+13"),
         PMDT("GMT-2"),
@@ -289,7 +319,7 @@ public class TimeStamp
         OMSST("GMT+7"),
         PETST("GMT+12"),
         PYST("GMT-3"),
-        TOST("GMT-14"),
+        TOST("GMT+14"),
         ULAST("GMT+9"),
         UYST("GMT-2"),
         VLAST("GMT+11"),

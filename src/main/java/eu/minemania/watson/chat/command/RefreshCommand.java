@@ -1,6 +1,5 @@
 package eu.minemania.watson.chat.command;
 
-import static net.minecraft.commands.Commands.literal;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -10,7 +9,7 @@ import eu.minemania.watson.config.Configs;
 import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
 
-public class RefreshCommand
+public class RefreshCommand extends WatsonCommandBase
 {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher)
     {

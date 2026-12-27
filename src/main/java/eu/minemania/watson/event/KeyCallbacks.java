@@ -14,6 +14,7 @@ import eu.minemania.watson.data.DataManager;
 import eu.minemania.watson.db.BlockEdit;
 import eu.minemania.watson.gui.GuiConfigs;
 import eu.minemania.watson.gui.GuiMainMenu;
+import eu.minemania.watson.gui.GuiMiningViewer;
 import eu.minemania.watson.selection.EditSelection;
 import fi.dy.masa.malilib.config.options.ConfigOptionList;
 import fi.dy.masa.malilib.config.options.ConfigString;
@@ -89,6 +90,7 @@ public class KeyCallbacks
         Hotkeys.KEYBIND_WATSON_CLEAR.getKeybind().setCallback(callbackHotkeys);
         Hotkeys.OPEN_GUI_MAIN_MENU.getKeybind().setCallback(callbackHotkeys);
         Hotkeys.OPEN_GUI_SETTINGS.getKeybind().setCallback(callbackHotkeys);
+        Hotkeys.OPEN_GUI_VIEWER.getKeybind().setCallback(callbackHotkeys);
     }
 
     private static class ValueChangeStringCallback implements IValueChangeCallback<ConfigString>
@@ -294,12 +296,17 @@ public class KeyCallbacks
             EditSelection edits = DataManager.getEditSelection();
             if (key == Hotkeys.OPEN_GUI_MAIN_MENU.getKeybind())
             {
-                GuiBase.openGui(new GuiMainMenu());
+                this.mc.gui.setScreen(new GuiMainMenu());
                 return true;
             }
             else if (key == Hotkeys.OPEN_GUI_SETTINGS.getKeybind())
             {
                 GuiBase.openGui(new GuiConfigs());
+                return true;
+            }
+            else if (key == Hotkeys.OPEN_GUI_VIEWER.getKeybind())
+            {
+                this.mc.gui.setScreen(new GuiMiningViewer(null));
                 return true;
             }
             else if (key == Hotkeys.KEYBIND_SCREENSHOT.getKeybind())

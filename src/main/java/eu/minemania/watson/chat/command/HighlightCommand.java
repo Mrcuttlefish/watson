@@ -3,8 +3,6 @@ package eu.minemania.watson.chat.command;
 import static com.mojang.brigadier.arguments.StringArgumentType.getString;
 import static com.mojang.brigadier.arguments.StringArgumentType.greedyString;
 import static com.mojang.brigadier.arguments.StringArgumentType.word;
-import static net.minecraft.commands.Commands.argument;
-import static net.minecraft.commands.Commands.literal;
 
 import java.util.Map;
 import net.minecraft.commands.CommandSourceStack;

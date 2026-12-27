@@ -41,7 +41,6 @@ public class WatsonRenderer
         Vec3 look = new Vec3(mc.gameRenderer.mainCamera().forwardVector());
         this.edits.draw(camera, look);
         this.selection.draw(camera, look);
-        OverlayRenderer.renderOverlays(mc);
         profiler.pop();
     }
 

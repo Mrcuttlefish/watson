@@ -1,11 +1,11 @@
 package eu.minemania.watson.gui;
 
 import eu.minemania.watson.db.PlayereditSet;
-import eu.minemania.watson.gui.GuiMainMenu.ButtonListenerChangeMenu;
 import eu.minemania.watson.gui.widgets.WidgetListLoadedPlayeredits;
 import eu.minemania.watson.gui.widgets.WidgetPlayereditEntry;
 import fi.dy.masa.malilib.gui.GuiListBase;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
+import fi.dy.masa.malilib.gui.button.IButtonActionListener;
 import fi.dy.masa.malilib.gui.interfaces.ISelectionListener;
 import fi.dy.masa.malilib.gui.widgets.WidgetCheckBox;
 import fi.dy.masa.malilib.util.StringUtils;
@@ -14,7 +14,7 @@ public class GuiPlayereditLoadedList extends GuiListBase<PlayereditSet, WidgetPl
 {
     protected boolean checked;
 
-    protected GuiPlayereditLoadedList()
+    public GuiPlayereditLoadedList()
     {
         super(12, 30);
 
@@ -55,12 +55,16 @@ public class GuiPlayereditLoadedList extends GuiListBase<PlayereditSet, WidgetPl
         cb.setChecked(false, false);
         cb.setListener(new CheckBoxListener(this));
         this.addWidget(cb);
-        ButtonListenerChangeMenu.ButtonType type = ButtonListenerChangeMenu.ButtonType.MAIN_MENU;
-        label = StringUtils.translate(type.getLabelKey());
+        label = StringUtils.translate("watson.gui.button.change_menu.to_main_menu");
         buttonWidth = this.getStringWidth(label) + 20;
         x = this.width - buttonWidth - 10;
         button = new ButtonGeneric(x, y, buttonWidth, 20, label);
-        this.addButton(button, new ButtonListenerChangeMenu(type, this.getParent()));
+        this.addButton(button, (IButtonActionListener) (clicked, mouseButton) -> this.mc.gui.setScreen(new GuiMainMenu()));
+
+        label = StringUtils.translate("watson.gui.button.change_menu.viewer");
+        buttonWidth = this.getStringWidth(label) + 20;
+        button = new ButtonGeneric(x - buttonWidth - 4, y, buttonWidth, 20, label);
+        this.addButton(button, (IButtonActionListener) (clicked, mouseButton) -> this.mc.gui.setScreen(new GuiMiningViewer(this)));
     }
 
     public boolean isChecked()

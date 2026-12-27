@@ -9,6 +9,7 @@ import com.mojang.brigadier.tree.CommandNode;
 import eu.minemania.watson.analysis.CoreProtectAnalysis;
 import eu.minemania.watson.analysis.ServerTime;
 import eu.minemania.watson.config.Configs;
+import eu.minemania.watson.gui.GuiMiningViewer;
 import eu.minemania.watson.data.DataManager;
 import eu.minemania.watson.db.BlockEdit;
 import eu.minemania.watson.db.WatsonBlock;
@@ -23,14 +24,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import net.minecraft.client.Minecraft;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 
 import static net.minecraft.commands.arguments.coordinates.BlockPosArgument.blockPos;
 import static net.minecraft.commands.arguments.coordinates.BlockPosArgument.getBlockPos;
-import static net.minecraft.commands.Commands.literal;
-import static net.minecraft.commands.Commands.argument;
 import static com.mojang.brigadier.arguments.StringArgumentType.word;
 import static com.mojang.brigadier.arguments.StringArgumentType.string;
 import static com.mojang.brigadier.arguments.StringArgumentType.greedyString;
@@ -51,6 +51,7 @@ public class WatsonCommand extends WatsonCommandBase
         ClientCommandManager.addClientSideCommand(Configs.Generic.WATSON_PREFIX.getStringValue());
         LiteralArgumentBuilder<CommandSourceStack> watson = literal(Configs.Generic.WATSON_PREFIX.getStringValue()).executes(WatsonCommand::help)
                 .then(literal("help").executes(WatsonCommand::help))
+                .then(literal("view").executes(WatsonCommand::view))
                 .then(literal("clear").executes(WatsonCommand::clear))
                 .then(literal("ratio").executes(WatsonCommand::ratio))
                 .then(literal("servertime").executes(WatsonCommand::servertime))
@@ -68,8 +69,8 @@ public class WatsonCommand extends WatsonCommandBase
                         .then(argument("displayed", bool()).executes(WatsonCommand::anno)))
                 .then(literal("vector").executes(WatsonCommand::vector)
                         .then(argument("displayed", bool()).executes(WatsonCommand::vector))
-                        .then(literal("creations").executes(WatsonCommand::vector_creat))
-                        .then(argument("displayed", bool()).executes(WatsonCommand::vector_creat))
+                        .then(literal("creations").executes(WatsonCommand::vector_creat)
+                                .then(argument("displayed", bool()).executes(WatsonCommand::vector_creat)))
                         .then(literal("destructions").executes(WatsonCommand::vector_destruct)
                                 .then(argument("displayed", bool()).executes(WatsonCommand::vector_destruct)))
                         .then(literal("length")
@@ -168,6 +169,13 @@ public class WatsonCommand extends WatsonCommandBase
                                                 .then(argument("world", word()).executes(WatsonCommand::set_edit)))))
                         .then(literal("ledgerActions").executes(WatsonCommand::setLedgerActions)));
         dispatcher.register(watson);
+    }
+
+    private static int view(CommandContext<CommandSourceStack> context)
+    {
+        // The chat screen closes itself after the command, so the viewer has to be opened later
+        SyncTaskQueue.getInstance().addTask(() -> Minecraft.getInstance().gui.setScreen(new GuiMiningViewer(null)));
+        return 1;
     }
 
     private static int clear(CommandContext<CommandSourceStack> context)

@@ -3,6 +3,14 @@ Watson Overview
 
 # Malilib is required
 
+| Minecraft | Jar | MaLiLib |
+| --- | --- | --- |
+| 26.2 | `watson-fabric-2.0.0+26.2.jar` | 0.29.6 or later 0.29.x |
+| 26.3 | `watson-fabric-2.0.0+26.3.jar` | 0.30.2 or later 0.30.x |
+| 26.4, 26.4.1 | `watson-fabric-2.0.0+26.4.jar` | 0.31.x |
+
+Fabric Loader and Java 25 are needed too.
+
 Watson is a Minecraft mod that displays LogBlock and CoreProtect logs in 3-D.  It also has some features to make moderation tasks, such as observing chat and managing screenshots, a little easier.  The current features of the mod are:
 
 * It displays individual edits as wireframe 3-D boxes.
@@ -302,9 +310,41 @@ To list the players who have made edits that are currently in Watson's memory, u
     
 These commands list the number of edits by each player and say whether the edits are currently shown or hidden.
 
+### 3D Mining Viewer
+
+![The mining viewer](wiki/images/viewer.png)
+
+Press "L + V" or use `/watson view` to look at the edits as a 3D model, apart from the world.  Tunnels are see-through, and ores are solid.
+
+| Control | Action |
+| --- | --- |
+| Left or middle mouse button | Orbit |
+| Right mouse button, or Shift and drag | Pan |
+| Scroll wheel | Zoom |
+| W A S D Q E | Move |
+| Click | Select a block, also in the world |
+| Left / Right | Previous / next edit of the same player |
+| F / Home | Focus on the selected block / show everything |
+| 1, 3, 7 | Look from the south, the east and above. The compass at the top right has all directions |
+| 5 | Turn perspective on or off |
+| Space | Replay the edits |
+
+* **Players**: click to show or hide somebody, or Shift-click to show only that player.
+* **Ore deposits**: click to go there.  The numbers are the same as in the world and in `/watson tp`.
+* **Color**: by type of block, time, player or depth.
+* **Timeline**: drag the orange line to see how far the player was at that moment, and the grey line to hide what happened earlier.  Breaks are shortened.
+* **Mining pattern**: figures about the visible edits.  *Directness* is how straight the route between valuable veins was.  Somebody who digs branches usually has a low value, and somebody who goes straight from vein to vein a high one.
+
+The figures only describe the edits that were looked up, and caves, luck or a missing page can have a big influence.  Use them to decide who to look at, and not as a proof.
+
+
 ### In-Game GUI
 
-Watson has an in-game Graphical User Interface (GUI) with controls for some of the settings that affect the Watson display.  By default, the key binding to show the in-game GUI is "L + C", the key can be changed there also.  You must be in-game (logged in to a server) to show this GUI.
+Press "L" to open the main menu, which has the most used settings.  All of the settings are in the configuration, which opens with "L + C".  The keys can be changed there.
+
+![The main menu](wiki/images/main_menu.png)
+
+The configuration:
 
 ![The Watson in-game GUI.](https://raw.github.com/vacla/watson1132/master/wiki/images/ingame.png)
 
@@ -574,3 +614,13 @@ If Watson's not working for you or you want to suggest improvements, I'm happy t
 * On gmail.com, just look at my github profile.
 
 You can also raise bug reports or feature requests via GitHub, [here](https://github.com/vacla/watson1132/issues).
+
+
+Building
+--------
+
+    ./gradlew build
+
+This needs Java 25, and puts a jar for each Minecraft version in `versions/<version>/build/libs`.  Shared code is in `src`, and code that is different for some versions is in `versions`.
+
+`./gradlew :26.4:runClientGameTest` starts the game to test saving, commands, CoreProtect results and the screens.  The screenshots end up in `versions/26.4/build/run/clientGameTest/screenshots`.

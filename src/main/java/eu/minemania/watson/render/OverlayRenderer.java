@@ -1,18 +1,28 @@
 package eu.minemania.watson.render;
 
-import java.util.Arrays;
-import net.minecraft.client.Minecraft;
-import net.minecraft.world.entity.Entity;
+import java.util.HashSet;
+import java.util.Set;
 import eu.minemania.watson.config.Configs;
 import eu.minemania.watson.data.DataManager;
+import eu.minemania.watson.db.BlockEditSet;
 import eu.minemania.watson.db.LocalAnnotation;
-import fi.dy.masa.malilib.render.RenderUtils;
-import fi.dy.masa.malilib.util.text.TextAlignment;
+import fi.dy.masa.malilib.interfaces.IRenderer;
+import fi.dy.masa.malilib.render.GuiContext;
+import fi.dy.masa.malilib.util.GuiUtils;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.world.phys.Vec3;
 
-public class OverlayRenderer
+/**
+ * Shows the texts that belong to a position in the world.
+ * They are drawn on the screen instead of in the world, so that they can be read from any distance.
+ */
+public class OverlayRenderer implements IRenderer
 {
-    private static long loginTime;
-    private static boolean canRender;
+    private static final int LINE_HEIGHT = 11;
 
     // https://stackoverflow.com/questions/470690/how-to-automatically-generate-n-distinct-colors
     public static final int[] KELLY_COLORS = {
@@ -39,44 +49,58 @@ public class OverlayRenderer
             0x232C16     // Dark Olive Green
     };
 
-    public static void resetRenderTimeout()
+    private static GuiContext ctx;
+    /** The parts of the screen that already have a text */
+    private static final Set<Long> used = new HashSet<>();
+
+    @Override
+    public void onExtractGuiOverlayPost(GuiContext context, float partialTicks, ProfilerFiller profiler)
     {
-        canRender = false;
-        loginTime = System.currentTimeMillis();
-    }
-
-    public static void renderOverlays(Minecraft mc)
-    {
-        Entity entity = mc.getCameraEntity();
-
-        if (!canRender)
-        {
-            // Don't render before the player has been placed in the actual proper position,
-            // otherwise some of the renderers mess up.
-            // The magic 8.5, 65, 8.5 comes from the WorldClient constructor
-            if (System.currentTimeMillis() - loginTime >= 5000 || entity.getX() != 8.5 || entity.getY() != 65 || entity.getZ() != 8.5)
-            {
-                canRender = true;
-            }
-            else
-            {
-                return;
-            }
-        }
-
-        DataManager.getEditSelection().getBlockEditSet().getOreDB().drawDepositLabels();
-        DataManager.getEditSelection().getBlockEditSet().drawAnnotations();
-        LocalAnnotation.getInstance().drawAnnotations();
-    }
-
-    public static void drawBillboard(double x, double y, double z, double scale, String text)
-    {
-        final float scaled = Math.clamp((float) scale, 0.01f, 1f);
         Minecraft mc = Minecraft.getInstance();
-        Entity entity = mc.getCameraEntity();
-        if (entity != null)
+        BlockEditSet edits = DataManager.getEditSelection().getBlockEditSet();
+        if (edits == null || mc.level == null || !Configs.Generic.ENABLED.getBooleanValue() || !Configs.Generic.DISPLAYED.getBooleanValue())
         {
-            RenderUtils.drawTextPlate(Arrays.asList(text), x, y, z, entity.getYRot(), entity.getXRot(), scaled, TextAlignment.CENTER, Configs.Generic.BILLBOARD_FOREGROUND.getIntegerValue(), Configs.Generic.BILLBOARD_BACKGROUND.getIntegerValue(), true);
+            return;
         }
+
+        // This is also called while a screen is open, and would be drawn on top of it
+        Screen screen = GuiUtils.getCurrentScreen();
+        if (screen != null && !(screen instanceof ChatScreen))
+        {
+            return;
+        }
+
+        profiler.push("watson_labels");
+        ctx = context;
+        used.clear();
+        LocalAnnotation.getInstance().drawAnnotations();
+        edits.drawAnnotations();
+        edits.getOreDB().drawDepositLabels();
+        ctx = null;
+        profiler.pop();
+    }
+
+    public static void drawBillboard(double x, double y, double z, String text)
+    {
+        Minecraft mc = Minecraft.getInstance();
+        Camera camera = mc.gameRenderer.mainCamera();
+        Vec3 position = new Vec3(x, y, z);
+        if (ctx == null || position.subtract(camera.position()).dot(new Vec3(camera.forwardVector())) < 0.1)
+        {
+            return;
+        }
+
+        // From -1 to 1, with 1 at the right and at the top
+        Vec3 projected = mc.gameRenderer.projectPointToScreen(position);
+        int width = mc.font.width(text) + 5;
+        int left = (int) Math.round((projected.x + 1) / 2 * ctx.guiWidth()) - width / 2;
+        int top = (int) Math.round((1 - projected.y) / 2 * ctx.guiHeight()) - LINE_HEIGHT / 2;
+        if (left + width < 0 || top + LINE_HEIGHT < 0 || left > ctx.guiWidth() || top > ctx.guiHeight() || !used.add((long) (left / 14) << 32 | top / LINE_HEIGHT & 0xFFFFFFFFL))
+        {
+            return;
+        }
+        int foreground = Configs.Generic.BILLBOARD_FOREGROUND.getIntegerValue();
+        ctx.fill(left, top, left + width, top + LINE_HEIGHT, Configs.Generic.BILLBOARD_BACKGROUND.getIntegerValue());
+        ctx.drawString(text, left + 3, top + 2, foreground, false);
     }
 }

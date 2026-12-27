@@ -49,7 +49,7 @@ public class Configs implements IConfigHandler
         public static final ConfigBoolean ACTION_REVERSE = new ConfigBoolean("actionReverse", false, "watson.config.action_reverse.description");
         public static final ConfigBoolean ANNOTATION_SHOWN = new ConfigBoolean("annotationShown", true, "watson.config.annotation_shown.description");
         public static final ConfigColor BILLBOARD_BACKGROUND = new ConfigColor("billboardBackground", "0xA8000000", "watson.config.billboard_background.description");
-        public static final ConfigColor BILLBOARD_FOREGROUND = new ConfigColor("billboardForeground", "0x7FFFFFFF", "watson.config.billboard_foreground.description");
+        public static final ConfigColor BILLBOARD_FOREGROUND = new ConfigColor("billboardForeground", "0xFFFFFFFF", "watson.config.billboard_foreground.description");
         public static final ConfigDouble CHAT_TIMEOUT = new ConfigDouble("chatTimeoutSeconds", 1, 0.1, 5, "watson.config.chat_timeout.description");
         public static final ConfigBoolean DEBUG = new ConfigBoolean("debugWatson", false, "watson.config.debug.description");
         public static final ConfigBoolean DISPLAYED = new ConfigBoolean("displayed", true, "watson.config.displayed.description");
@@ -222,7 +222,7 @@ public class Configs implements IConfigHandler
         public static final ConfigStringExt DUTYMODE_ENABLE = new ConfigStringExt("duty mode enable", "^\\[Duties\\] Duty mode enabled.*", "watson.config.analysis.description").setCommentArgs("duty mode enable");
         public static final ConfigStringExt LB_POSITION = new ConfigStringExt("lb position", "^(?:[\\w ]+) in the last \\d+ \\w+ (?:at (-?\\d+):(-?\\d+):(-?\\d+) |within .+ blocks of location )?in (.+):$", "watson.config.analysis.description").setCommentArgs("lb position");
         public static final ConfigStringExt LB_DATA = new ConfigStringExt("lb data", "(?:\\((\\d+)\\) )?\\[((?:\\d{2,4}-)?\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2})?] (\\w+) (\\w+\\s?\\w) ((?:(\\d+)x )?[A-Z_]+)(?:(?: with)? (\\w+[A-Z]))?(?:(?: to )? \\[(.*[^\\[\\]])] \\[(.*[^\\[\\]])] \\[(.*[^\\[\\]])] \\[(.*[^\\[\\]])])?(?: at (-?\\d+), (-?\\d+), (-?\\d+)| (?:from|into) \\w+)?(?: with (\\w+))?", "watson.config.analysis.description").setCommentArgs("lb data");
-        public static final ConfigStringExt LB_TP = new ConfigStringExt("lb tp", "^Teleported to (-?\\d+):(\\d+):(-?\\d+)$", "watson.config.analysis.description").setCommentArgs("lb tp");
+        public static final ConfigStringExt LB_TP = new ConfigStringExt("lb tp", "^Teleported to (-?\\d+):(-?\\d+):(-?\\d+)$", "watson.config.analysis.description").setCommentArgs("lb tp");
         public static final ConfigStringExt LB_PAGE = new ConfigStringExt("lb page", "^Page (\\d+)/(\\d+)$", "watson.config.analysis.description").setCommentArgs("lb page");
         public static final ConfigStringExt LB_HEADER_NO_RESULTS = new ConfigStringExt("lb header no results", "^No results found\\.$", "watson.config.analysis.description").setCommentArgs("lb header no results");
         public static final ConfigStringExt LB_HEADER_CHANGES = new ConfigStringExt("lb header changes", "^\\d+ changes? found\\.$", "watson.config.analysis.description").setCommentArgs("lb header changes");
@@ -373,6 +373,12 @@ public class Configs implements IConfigHandler
             DEFAULT_COLORS.put(Items.MEDIUM_AMETHYST_BUD, "#CC6532B8");
             DEFAULT_COLORS.put(Items.LARGE_AMETHYST_BUD, "#CC6532B8");
             DEFAULT_COLORS.put(Items.AMETHYST_CLUSTER, "#CC6532B8");
+        }
+        if (object == Items.STONE || object == Items.DEEPSLATE || object == Items.COBBLESTONE || object == Items.COBBLED_DEEPSLATE || object == Items.TUFF
+                || object == Items.ANDESITE || object == Items.DIORITE || object == Items.GRANITE || object == Items.NETHERRACK || object == Items.BASALT || object == Items.BLACKSTONE)
+        {
+            // Otherwise the ores would be hard to see between them
+            return "#CC9AA4B5";
         }
         return DEFAULT_COLORS.getOrDefault((Item) object, "#CC05E2F2");
     }

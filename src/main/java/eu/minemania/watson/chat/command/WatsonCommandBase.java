@@ -1,5 +1,8 @@
 package eu.minemania.watson.chat.command;
 
+import com.mojang.brigadier.arguments.ArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
@@ -7,6 +10,17 @@ import net.minecraft.network.chat.MutableComponent;
 
 public class WatsonCommandBase
 {
+    // Not the ones from the game, because those only accept arguments that can be sent to the server since 26.4
+    protected static LiteralArgumentBuilder<CommandSourceStack> literal(String name)
+    {
+        return LiteralArgumentBuilder.literal(name);
+    }
+
+    protected static <T> RequiredArgumentBuilder<CommandSourceStack, T> argument(String name, ArgumentType<T> type)
+    {
+        return RequiredArgumentBuilder.argument(name, type);
+    }
+
     public static void localOutput(CommandSourceStack sender, String message)
     {
         sendColoredText(sender, ChatFormatting.AQUA, message);

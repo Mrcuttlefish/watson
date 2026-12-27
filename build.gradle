@@ -48,7 +48,26 @@ subprojects {
 		}
 	}
 
+	// Starts the real game with some generated edits, and takes screenshots of the result
+	fabricApi {
+		configureTests {
+			createSourceSet = true
+			modId = 'watson-test'
+			enableGameTests = false
+			enableClientGameTests = true
+			eula = true
+		}
+	}
+
+	sourceSets {
+		gametest {
+			java.srcDir rootProject.file('src/gametest/java')
+			resources.srcDir rootProject.file('src/gametest/resources')
+		}
+	}
+
 	dependencies {
+		gametestImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 		minecraft "com.mojang:minecraft:${project.minecraft_version}"
 		implementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
 		implementation 'com.google.code.findbugs:jsr305:3.0.2'

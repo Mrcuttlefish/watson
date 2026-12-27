@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-27
+
+### Added
+
+- Support Minecraft 26.2, 26.3 and 26.4. There is a separate jar for each of them
+- 3D mining viewer (L + V, or `/watson view`) to look at the edits from all sides, replay them, and see figures about the mining pattern
+- New main menu with the most used settings
+- Tests that start the game, take screenshots and check saving, commands and the viewer
+
+### Changed
+
+- Needs Java 25, like Minecraft itself
+- Outlines are drawn all at once and only calculated again when something changed, which is a lot faster with many edits
+- Outlines follow the real shape of the block
+- Deposit numbers and annotations have a fixed size on the screen, so they can be read from far away
+- Stone, deepslate and similar blocks are grey by default, to make the ores stand out. Reset "watson blocks" in the config to get this
+
+### Fixed
+
+- Edits below Y=0 were skipped when loading a saved file
+- Output of `/anno list`, `/calc` and other commands was never shown
+- `/watson vector true` changed the vectors of placed blocks instead of the vector display
+- Messages with a number, like the amount of removed edits, showed "%d" instead
+- Stairs were drawn as a full block
+- Edits hidden by "actionReverse" were still drawn
+- The exact time of CoreProtect results was lost with time zones like EST, CST, PST and +03
+- Prism times between 12:00 and 13:00 were off by 12 hours
+- Teleports of LogBlock to positions below Y=0 were not recognized. Reset "lb tp" in the config to get this
+- Deposit numbers in the world could differ from the numbers of `/watson tp` with more than one world
+- Crash when cancelling a replay that was never started
+- Screenshots failed when the screenshots folder did not exist
+
 ## [1.16.1+1.21.4] - 2026-08-30
 
 ### Added

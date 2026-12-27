@@ -6,7 +6,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import eu.minemania.watson.analysis.CoreProtectAnalysis;
 import eu.minemania.watson.config.Configs;
 import eu.minemania.watson.data.DataManager;
-import eu.minemania.watson.render.OverlayRenderer;
 import fi.dy.masa.malilib.interfaces.IWorldLoadListener;
 
 public class WorldLoadListener implements IWorldLoadListener
@@ -34,13 +33,6 @@ public class WorldLoadListener implements IWorldLoadListener
             else
             {
                 DataManager.setWorldPlugin("");
-            }
-        }
-        else
-        {
-            if (worldAfter != null)
-            {
-                OverlayRenderer.resetRenderTimeout();
             }
         }
     }

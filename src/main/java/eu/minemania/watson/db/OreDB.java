@@ -3,6 +3,7 @@ package eu.minemania.watson.db;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.LinkedHashMap;
+import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.world.level.block.Blocks;
 import eu.minemania.watson.Watson;
@@ -299,10 +300,11 @@ public class OreDB
                         label.setLength(0);
                         label.ensureCapacity(4);
                         label.append(id);
-                        OverlayRenderer.drawBillboard(block.getLocation().getX() + 0.5, block.getLocation().getY() + 0.5, block.getLocation().getZ() + 0.5, 0.03, label.toString());
+                        OverlayRenderer.drawBillboard(block.getLocation().getX() + 0.5, block.getLocation().getY() + 0.5, block.getLocation().getZ() + 0.5, label.toString());
                     }
-                    ++id;
                 }
+                // The other worlds count too, because the teleport command uses the same numbers
+                ++id;
             }
         }
     }
@@ -356,6 +358,12 @@ public class OreDB
         {
             return index;
         }
+    }
+
+    /** All of the deposits. The number of a deposit is its index + 1. */
+    public List<OreDeposit> getDeposits()
+    {
+        return getOreDepositSequence();
     }
 
     protected ArrayList<OreDeposit> getOreDepositSequence()

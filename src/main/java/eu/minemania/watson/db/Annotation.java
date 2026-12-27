@@ -49,7 +49,7 @@ public class Annotation
     {
         if (DataManager.getWorldPlugin().isEmpty() || DataManager.getWorldPlugin().equals(getWorld()))
         {
-            OverlayRenderer.drawBillboard(getX(), getY(), getZ(), 0.03, getText());
+            OverlayRenderer.drawBillboard(getX() + 0.5, getY() + 0.5, getZ() + 0.5, getText());
         }
     }
 }

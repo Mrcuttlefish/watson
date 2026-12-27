@@ -52,7 +52,7 @@ public class OreDeposit implements Comparable<OreDeposit>
         return _oreBlocks.size();
     }
 
-    protected TreeSet<OreBlock> getOreBlocks()
+    public TreeSet<OreBlock> getOreBlocks()
     {
         return _oreBlocks;
     }

@@ -147,7 +147,7 @@ public class GuiBlockeditData extends GuiListBase<BlockeditEntry, WidgetBlockedi
 
     private void reloadInput()
     {
-        if (this.textFieldTimeAgo != null)
+        if (this.textFieldTimeAgo != null && this.getTime() != 0)
         {
             this.textFieldTimeAgo.setValue(TimeStamp.formatMonthDayTime(this.getTime()));
         }

@@ -2,8 +2,6 @@ package eu.minemania.watson.chat.command;
 
 import static com.mojang.brigadier.arguments.StringArgumentType.getString;
 import static com.mojang.brigadier.arguments.StringArgumentType.greedyString;
-import static net.minecraft.commands.Commands.argument;
-import static net.minecraft.commands.Commands.literal;
 
 import java.io.IOException;
 import java.io.StreamTokenizer;
