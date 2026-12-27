@@ -3,17 +3,20 @@ package eu.minemania.watson.network.ledger.inspect;
 import eu.minemania.watson.Watson;
 import eu.minemania.watson.config.Configs;
 import fi.dy.masa.malilib.network.IPluginClientPlayHandler;
+import fi.dy.masa.malilib.network.status.NetworkStateTracker;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 
-public abstract class PluginInspectPacketHandler<T extends CustomPayload> implements IPluginClientPlayHandler<T>
+public abstract class PluginInspectPacketHandler<T extends CustomPacketPayload> implements IPluginClientPlayHandler<T>
 {
-    public static final Identifier CHANNEL = Identifier.of("ledger","inspect");
+    public static final Identifier CHANNEL = Identifier.fromNamespaceAndPath("ledger","inspect");
     private boolean registered = false;
+    private final NetworkStateTracker tracker = new NetworkStateTracker(CHANNEL.toString());
+    private int failures;
 
     private final static PluginInspectPacketHandler<PluginInspectPacket> INSTANCE = new PluginInspectPacketHandler<>()
     {
@@ -27,6 +30,24 @@ public abstract class PluginInspectPacketHandler<T extends CustomPayload> implem
     public static PluginInspectPacketHandler<PluginInspectPacket> getInstance()
     {
         return INSTANCE;
+    }
+
+    @Override
+    public NetworkStateTracker tracker()
+    {
+        return this.tracker;
+    }
+
+    @Override
+    public void tickFailures()
+    {
+        this.failures++;
+    }
+
+    @Override
+    public boolean checkFailures()
+    {
+        return this.failures < this.maxFailures();
     }
 
     @Override
@@ -74,7 +95,7 @@ public abstract class PluginInspectPacketHandler<T extends CustomPayload> implem
     }
 
     @Override
-    public void encodeWithSplitter(PacketByteBuf buf, ClientPlayNetworkHandler handler)
+    public void encodeWithSplitter(FriendlyByteBuf buf, ClientPacketListener handler)
     {
         // NO-OP
     }

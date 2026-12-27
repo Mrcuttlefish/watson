@@ -26,9 +26,11 @@
     ]
   },
   "mixins": [
-    "mixins.watson.json"
+    "mixins.watson.json",
+    "mixins.watson.version.json"
   ],
   "depends": {
+    "java": ">=25",
     "minecraft": "${minecraft_version_dependency}",
     "malilib": "${malilib_mod_version}"
   }

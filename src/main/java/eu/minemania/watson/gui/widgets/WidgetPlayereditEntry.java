@@ -1,7 +1,6 @@
 package eu.minemania.watson.gui.widgets;
 
 import com.google.common.collect.ImmutableList;
-import com.mojang.blaze3d.systems.RenderSystem;
 import eu.minemania.watson.data.DataManager;
 import eu.minemania.watson.db.PlayereditSet;
 import eu.minemania.watson.gui.GuiEdits;
@@ -10,12 +9,12 @@ import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.gui.button.ButtonBase;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
 import fi.dy.masa.malilib.gui.button.IButtonActionListener;
-import fi.dy.masa.malilib.gui.widgets.WidgetListEntryBase;
+import eu.minemania.watson.compat.EntryWidget;
+import fi.dy.masa.malilib.render.GuiContext;
 import fi.dy.masa.malilib.render.RenderUtils;
 import fi.dy.masa.malilib.util.StringUtils;
-import net.minecraft.client.gui.DrawContext;
 
-public class WidgetPlayereditEntry extends WidgetListEntryBase<PlayereditSet>
+public class WidgetPlayereditEntry extends EntryWidget<PlayereditSet>
 {
     private final WidgetListLoadedPlayeredits parent;
     private final PlayereditSet playeredit;
@@ -61,40 +60,35 @@ public class WidgetPlayereditEntry extends WidgetListEntryBase<PlayereditSet>
     }
 
     @Override
-    public void render(int mouseX, int mouseY, boolean selected, DrawContext drawContext)
+    protected void renderEntry(GuiContext ctx, int mouseX, int mouseY, boolean selected)
     {
-        RenderUtils.color(1f, 1f, 1f, 1f);
 
         if (selected || this.isMouseOver(mouseX, mouseY))
         {
-            RenderUtils.drawRect(this.x, this.y, this.width, this.height, 0x70FFFFFF);
+            RenderUtils.drawRect(ctx, this.x, this.y, this.width, this.height, 0x70FFFFFF);
         }
         else if (this.isOdd)
         {
-            RenderUtils.drawRect(this.x, this.y, this.width, this.height, 0x20FFFFFF);
+            RenderUtils.drawRect(ctx, this.x, this.y, this.width, this.height, 0x20FFFFFF);
         }
         else
         {
-            RenderUtils.drawRect(this.x, this.y, this.width, this.height, 0x50FFFFFF);
+            RenderUtils.drawRect(ctx, this.x, this.y, this.width, this.height, 0x50FFFFFF);
         }
 
         String playerName = this.entry.getPlayer();
-        this.drawString(this.x + 20, this.y + 7, 0xFFFFFFFF, playerName, drawContext);
+        this.drawString(ctx, this.x + 20, this.y + 7, 0xFFFFFFFF, playerName);
 
-        RenderUtils.color(1f, 1f, 1f, 1f);
-        RenderSystem.disableBlend();
 
         String text = StringUtils.translate("watson.gui.button.playeredit.hover", this.entry.getBlockEditCount());
 
-        this.drawSubWidgets(mouseX, mouseY, drawContext);
+        this.renderButtons(ctx, mouseX, mouseY);
 
         if (GuiBase.isMouseOver(mouseX, mouseY, this.x, this.y, this.buttonsStartX - 12, this.height))
         {
-            RenderUtils.drawHoverText(mouseX, mouseY, ImmutableList.of(text), drawContext);
+            RenderUtils.drawHoverText(ctx, mouseX, mouseY, ImmutableList.of(text));
         }
 
-        RenderUtils.disableDiffuseLighting();
-        //RenderSystem.disableLighting();
     }
 
     private static class ButtonListener implements IButtonActionListener

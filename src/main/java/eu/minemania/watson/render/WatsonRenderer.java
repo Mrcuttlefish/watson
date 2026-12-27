@@ -1,69 +1,75 @@
 package eu.minemania.watson.render;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-
+import java.util.Objects;
 import eu.minemania.watson.config.Configs;
 import eu.minemania.watson.data.DataManager;
 import eu.minemania.watson.db.BlockEditSet;
 import eu.minemania.watson.selection.EditSelection;
-import fi.dy.masa.malilib.render.RenderUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.Fog;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.profiler.Profiler;
-import org.joml.Matrix4fStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.world.phys.Vec3;
 
 public class WatsonRenderer
 {
     private static final WatsonRenderer INSTANCE = new WatsonRenderer();
 
-    private MinecraftClient mc;
+    /** Outlines and vectors */
+    private final LineBatch edits = new LineBatch();
+    private final LineBatch selection = new LineBatch();
+    private BlockEditSet lastEdits;
+    private int lastState;
 
     public static WatsonRenderer getInstance()
     {
         return INSTANCE;
     }
 
-    public void piecewiseRenderEntities(MinecraftClient mc, Profiler profiler, Fog fog)
+    public void renderWorld(Minecraft mc, ProfilerFiller profiler)
     {
-        if (this.mc == null)
+        if (!Configs.Generic.ENABLED.getBooleanValue() || !Configs.Generic.DISPLAYED.getBooleanValue() || mc.level == null || mc.player == null || mc.getCameraEntity() == null)
         {
-            this.mc = mc;
+            return;
         }
-        if (Configs.Generic.DISPLAYED.getBooleanValue() && this.mc.getCameraEntity() != null && Configs.Outlines.OUTLINE_SHOWN.getBooleanValue())
+
+        profiler.push("watson_edits");
+        EditSelection editSelection = DataManager.getEditSelection();
+        this.updateEdits(editSelection.getBlockEditSet());
+        this.selection.clear();
+        editSelection.drawSelection(this.selection);
+
+        Vec3 camera = mc.gameRenderer.mainCamera().position();
+        Vec3 look = new Vec3(mc.gameRenderer.mainCamera().forwardVector());
+        this.edits.draw(camera, look);
+        this.selection.draw(camera, look);
+        OverlayRenderer.renderOverlays(mc);
+        profiler.pop();
+    }
+
+    private void updateEdits(BlockEditSet set)
+    {
+        // Everything that has influence on what the edits look like
+        int state = Objects.hash(BlockEditSet.getRevision(), DataManager.getWorldPlugin(),
+                Configs.Generic.ACTION_REVERSE.getBooleanValue(),
+                Configs.Outlines.OUTLINE_SHOWN.getBooleanValue(),
+                Configs.Outlines.FULL_BLOCK_OUTLINE.getBooleanValue(),
+                Configs.Outlines.ONLY_ORE_BLOCK.getBooleanValue(),
+                Configs.Outlines.ORE_OUTLINE_THICKER.getBooleanValue(),
+                Configs.Outlines.ORE_LINEWIDTH.getIntegerValue(),
+                Configs.Lists.SMALLER_RENDER_BOX.getStrings(),
+                Configs.Edits.VECTOR_SHOWN.getBooleanValue(),
+                Configs.Edits.VECTOR_LENGTH.getDoubleValue(),
+                Configs.Edits.LINKED_CREATION.getBooleanValue(),
+                Configs.Edits.LINKED_DESTRUCTION.getBooleanValue());
+        if (set != this.lastEdits || state != this.lastState)
         {
-            profiler.push(() -> "watson_entities");
-            RenderSystem.setShaderFog(Fog.DUMMY);
-            EditSelection selection = DataManager.getEditSelection();
-            BlockEditSet edits = selection.getBlockEditSet();
-            Matrix4fStack matrixStack = RenderSystem.getModelViewStack();
-            matrixStack.pushMatrix();
-            RenderSystem.disableCull();
-
-            RenderUtils.setupBlend();
-
-            RenderUtils.color(1f, 1f, 1f, 1f);
-            RenderSystem.depthMask(false);
-
-            RenderSystem.disableDepthTest();
-
-            Vec3d cameraPos = this.mc.gameRenderer.getCamera().getPos();
-
-            matrixStack.translate((float) -cameraPos.getX(), (float) -cameraPos.getY(), (float) -cameraPos.getZ());
-            edits.drawOutlines();
-            edits.drawVectors();
-            selection.drawSelection();
-
-            RenderSystem.enableDepthTest();
-            RenderSystem.depthMask(true);
-
-            RenderSystem.disableBlend();
-
-            RenderSystem.enableCull();
-
-            matrixStack.popMatrix();
-            RenderSystem.setShaderFog(fog);
-            profiler.pop();
+            this.lastEdits = set;
+            this.lastState = state;
+            this.edits.clear();
+            if (set != null)
+            {
+                set.drawOutlines(this.edits);
+                set.drawVectors(this.edits);
+            }
         }
     }
 }

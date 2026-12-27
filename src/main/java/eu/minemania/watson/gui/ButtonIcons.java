@@ -3,14 +3,14 @@ package eu.minemania.watson.gui;
 import eu.minemania.watson.Reference;
 import fi.dy.masa.malilib.gui.interfaces.IGuiIcon;
 import fi.dy.masa.malilib.render.RenderUtils;
-import net.minecraft.client.gui.DrawContext;
-import net.minecraft.util.Identifier;
+import fi.dy.masa.malilib.render.GuiContext;
+import net.minecraft.resources.Identifier;
 
 public enum ButtonIcons implements IGuiIcon
 {
     CONFIGURATION(0, 0, 14, 14);
 
-    public static final Identifier TEXTURE = Identifier.of(Reference.MOD_ID, "textures/gui/gui_widgets.png");
+    public static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(Reference.MOD_ID, "textures/gui/gui_widgets.png");
 
     private final int u;
     private final int v;
@@ -49,22 +49,16 @@ public enum ButtonIcons implements IGuiIcon
         return this.v;
     }
 
-    @Override
-    public void renderAt(int x, int y, float zLevel, boolean enabled, boolean selected, DrawContext drawContext)
+    // Without @Override, because the zLevel is deprecated since 26.4 and gets removed later
+    public void renderAt(GuiContext ctx, int x, int y, float zLevel, boolean enabled, boolean selected)
     {
-        int u = this.u;
+        this.renderAt(ctx, x, y, enabled, selected);
+    }
 
-        if (enabled)
-        {
-            u += this.w;
-        }
-
-        if (selected)
-        {
-            u += this.w;
-        }
-
-        RenderUtils.drawTexturedRect(x, y, u, this.v, this.w, this.h, zLevel);
+    public void renderAt(GuiContext ctx, int x, int y, boolean enabled, boolean selected)
+    {
+        int u = this.u + (enabled ? this.w : 0) + (selected ? this.w : 0);
+        RenderUtils.drawTexturedRect(ctx, TEXTURE, x, y, u, this.v, this.w, this.h);
     }
 
     @Override

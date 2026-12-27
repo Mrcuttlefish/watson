@@ -32,6 +32,7 @@ public final class WatsonBlock
     public void setOverrideColor(Color4f overrideColor)
     {
         this.overrideColor = overrideColor;
+        BlockEditSet.markChanged();
     }
 
     public Color4f getOverrideColor()

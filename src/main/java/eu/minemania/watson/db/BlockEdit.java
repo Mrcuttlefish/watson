@@ -1,21 +1,10 @@
 package eu.minemania.watson.db;
 
 import java.util.HashMap;
-import java.util.Optional;
-
-import com.mojang.blaze3d.systems.RenderSystem;
 import eu.minemania.watson.config.Configs;
-import eu.minemania.watson.render.RenderUtils;
+import eu.minemania.watson.render.BlockShapes;
+import eu.minemania.watson.render.LineBatch;
 import fi.dy.masa.malilib.util.data.Color4f;
-import net.minecraft.block.*;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.block.BlockRenderManager;
-import net.minecraft.client.render.model.BakedModel;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.entity.EntityType;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.registry.Registries;
 
 public class BlockEdit
 {
@@ -30,8 +19,6 @@ public class BlockEdit
     public String world;
     public PlayereditSet playereditSet;
     public boolean disabled;
-    private final BlockRenderManager blockModelShapes;
-    protected boolean drawn;
     private HashMap<String,Object> additional;
 
     public BlockEdit(long time, String player, String action, int x, int y, int z, WatsonBlock block, String world, int amount)
@@ -45,8 +32,6 @@ public class BlockEdit
         this.z = z;
         this.block = block;
         this.world = world;
-        MinecraftClient mc = MinecraftClient.getInstance();
-        this.blockModelShapes = mc.getBlockRenderManager();
     }
 
     public void setAdditional(HashMap<String,Object> additional)
@@ -59,116 +44,28 @@ public class BlockEdit
         return this.additional;
     }
 
-    public int drawOutline(BufferBuilder buffer)
+    public void drawOutline(LineBatch lines)
     {
-        Block blocks = Registries.BLOCK.get(Identifier.tryParse(block.getName()));
-        float lineWidth = block.getLineWidth();
-        if (!blocks.getName().getString().toLowerCase().contains("air"))
+        String name = this.block.getName();
+        float width = this.block.getLineWidth();
+        if (Configs.Outlines.ORE_OUTLINE_THICKER.getBooleanValue() && BlockShapes.isOre(name))
         {
-            if (Configs.Outlines.ORE_OUTLINE_THICKER.getBooleanValue() && isOreBlock(blocks))
-            {
-                lineWidth = Configs.Outlines.ORE_LINEWIDTH.getIntegerValue();
-            }
-            RenderSystem.lineWidth(lineWidth);
-            renderBlocks(buffer, blocks);
+            width = Configs.Outlines.ORE_LINEWIDTH.getIntegerValue();
         }
-        else
+        int color = this.getColor();
+        for (float[] edge : BlockShapes.getEdges(name))
         {
-            RenderSystem.lineWidth(lineWidth);
-            renderEntities(buffer);
-        }
-        return 0;
-    }
-
-    private void renderBlocks(BufferBuilder buffer, Block blocks)
-    {
-        Color4f color = block.getOverrideColor() != Color4f.ZERO && block.getOverrideColor() != null ? block.getOverrideColor() : block.getColor();
-        if (!block.getName().equals("minecraft:grass") && !block.getName().equals("minecraft:water") &&
-                !block.getName().equals("minecraft:lava"))
-        {
-            BlockState state = blocks.getDefaultState();
-            BakedModel model = this.blockModelShapes.getModel(state);
-            if (Configs.Lists.SMALLER_RENDER_BOX.getStrings().contains(block.getName()))
-            {
-                RenderUtils.drawBlockBoundingBoxOutlinesBatchedLines(new BlockPos(x, y, z), color, -0.25, buffer);
-            }
-            else
-            {
-                if (isOreNotDrawn())
-                {
-                    if (blocks instanceof SignBlock || blocks instanceof WallSignBlock)
-                    {
-                        if (Configs.Outlines.FULL_BLOCK_OUTLINE.getBooleanValue()) {
-                            RenderUtils.drawFullBlockOutlinesBatched(x, y, z, color, buffer);
-                        } else
-                        {
-                            RenderUtils.drawSpecialOutlinesBatched(x, y, z, color, buffer, true);
-                        }
-                    }
-                    else if (blocks instanceof ChestBlock || blocks instanceof ShulkerBoxBlock)
-                    {
-                        RenderUtils.drawFullBlockOutlinesBatched(x, y, z, color, buffer);
-                    }
-                    else if (blocks instanceof BedBlock)
-                    {
-                        RenderUtils.drawBedOutlineBatched(x, y, z, color, buffer);
-                    }
-                    else
-                    {
-                        if (Configs.Outlines.FULL_BLOCK_OUTLINE.getBooleanValue()) {
-                            RenderUtils.drawFullBlockOutlinesBatched(x, y, z, color, buffer);
-                        } else {
-                            RenderUtils.drawBlockModelOutlinesBatched(model, state, new BlockPos(x, y, z), color, buffer);
-                        }
-                    }
-                }
-            }
-            if (!drawn && this.isOreBlock(blocks))
-            {
-                drawn = true;
-            }
-        }
-        else
-        {
-            if (isOreNotDrawn())
-            {
-                RenderUtils.drawFullBlockOutlinesBatched(x, y, z, color, buffer);
-            }
+            lines.addEdge(this.x + edge[0], this.y + edge[1], this.z + edge[2], this.x + edge[3], this.y + edge[4], this.z + edge[5], color, width);
         }
     }
 
-    private void renderEntities(BufferBuilder buffer)
+    /** Returns the colour of the block in the ARGB format */
+    public int getColor()
     {
-        Optional<EntityType<?>> entity = EntityType.get(block.getName());
-        Color4f color = block.getOverrideColor() != Color4f.ZERO && block.getOverrideColor() != null ? block.getOverrideColor() : block.getColor();
-        if (entity.isPresent())
-        {
-            if (block.getName().equals("minecraft:item_frame") || block.getName().equals("minecraft:painting"))
-            {
-                RenderUtils.drawSpecialOutlinesBatched(x, y, z, color, buffer, false);
-            }
-            else
-            {
-                RenderUtils.drawFullBlockOutlinesBatched(x, y, z, color, buffer);
-            }
-        }
-        else
-        {
-            RenderUtils.drawFullBlockOutlinesBatched(x, y, z, color, buffer);
-        }
-    }
-
-    private boolean isOreNotDrawn()
-    {
-        for (BlockEdit blockEdit : playereditSet._edits)
-        {
-            if (Configs.Outlines.ONLY_ORE_BLOCK.getBooleanValue() && blockEdit.x == x && blockEdit.y == y && blockEdit.z == z && blockEdit.drawn)
-            {
-                return this == blockEdit;
-            }
-        }
-
-        return true;
+        Color4f override = this.block.getOverrideColor();
+        Color4f color = override != null && override != Color4f.ZERO ? override : this.block.getColor();
+        // Alpha of 0 would make the edit invisible
+        return color == null ? 0xFFFFFFFF : (color.intValue >>> 24) == 0 ? color.intValue | 0xFF000000 : color.intValue;
     }
 
     public boolean isCreated()
@@ -191,8 +88,4 @@ public class BlockEdit
         return this.action.equals("removed") || this.action.equals("took") || this.action.equals("remove") || this.action.equals("item-remove");
     }
 
-    private boolean isOreBlock(Block block)
-    {
-        return block instanceof ExperienceDroppingBlock || block instanceof RedstoneOreBlock || block instanceof AmethystBlock || block.equals(Blocks.ANCIENT_DEBRIS) || block.equals(Blocks.GILDED_BLACKSTONE);
-    }
 }

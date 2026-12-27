@@ -4,7 +4,7 @@ import eu.minemania.watson.config.Configs;
 import eu.minemania.watson.data.DataManager;
 import eu.minemania.watson.event.InputHandler;
 import eu.minemania.watson.event.KeyCallbacks;
-import eu.minemania.watson.event.RenderHandler;
+import eu.minemania.watson.compat.VersionRenderHandler;
 import eu.minemania.watson.event.WorldLoadListener;
 import eu.minemania.watson.gui.GuiConfigs;
 import eu.minemania.watson.scheduler.ClientTickHandler;
@@ -17,7 +17,7 @@ import fi.dy.masa.malilib.interfaces.IInitializationHandler;
 import fi.dy.masa.malilib.interfaces.IRenderer;
 import fi.dy.masa.malilib.registry.Registry;
 import fi.dy.masa.malilib.util.data.ModInfo;
-import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.Minecraft;
 
 public class InitHandler implements IInitializationHandler
 {
@@ -35,15 +35,15 @@ public class InitHandler implements IInitializationHandler
 
         TickHandler.getInstance().registerClientTickHandler(new ClientTickHandler());
 
-        IRenderer renderer = new RenderHandler();
-        RenderEventHandler.getInstance().registerGameOverlayRenderer(renderer);
+        IRenderer renderer = new VersionRenderHandler();
+        RenderEventHandler.getInstance().registerInGameGuiRenderer(renderer);
         RenderEventHandler.getInstance().registerWorldLastRenderer(renderer);
 
         WorldLoadListener listener = new WorldLoadListener();
         WorldLoadHandler.getInstance().registerWorldLoadPreHandler(listener);
         WorldLoadHandler.getInstance().registerWorldLoadPostHandler(listener);
 
-        KeyCallbacks.init(MinecraftClient.getInstance());
+        KeyCallbacks.init(Minecraft.getInstance());
 
         DataManager.getPlayereditsBaseDirectory();
         DataManager.registerPayloads();

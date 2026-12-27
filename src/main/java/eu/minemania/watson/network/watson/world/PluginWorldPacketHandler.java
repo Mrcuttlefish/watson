@@ -4,16 +4,19 @@ import eu.minemania.watson.Watson;
 import eu.minemania.watson.config.Configs;
 import eu.minemania.watson.data.DataManager;
 import fi.dy.masa.malilib.network.IPluginClientPlayHandler;
+import fi.dy.masa.malilib.network.status.NetworkStateTracker;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 
-public abstract class PluginWorldPacketHandler<T extends CustomPayload> implements IPluginClientPlayHandler<T>
+public abstract class PluginWorldPacketHandler<T extends CustomPacketPayload> implements IPluginClientPlayHandler<T>
 {
-    public static final Identifier CHANNEL = Identifier.of("watson","world");
-    private boolean registered;
+    public static final Identifier CHANNEL = Identifier.fromNamespaceAndPath("watson","world");
+    private boolean registered = false;
+    private final NetworkStateTracker tracker = new NetworkStateTracker(CHANNEL.toString());
+    private int failures;
 
     private final static PluginWorldPacketHandler<PluginWorldPacket.Payload> INSTANCE = new PluginWorldPacketHandler<>()
     {
@@ -27,6 +30,24 @@ public abstract class PluginWorldPacketHandler<T extends CustomPayload> implemen
     public static PluginWorldPacketHandler<PluginWorldPacket.Payload> getInstance()
     {
         return INSTANCE;
+    }
+
+    @Override
+    public NetworkStateTracker tracker()
+    {
+        return this.tracker;
+    }
+
+    @Override
+    public void tickFailures()
+    {
+        this.failures++;
+    }
+
+    @Override
+    public boolean checkFailures()
+    {
+        return this.failures < this.maxFailures();
     }
 
     @Override
@@ -87,7 +108,7 @@ public abstract class PluginWorldPacketHandler<T extends CustomPayload> implemen
     }
 
     @Override
-    public void encodeWithSplitter(PacketByteBuf buf, ClientPlayNetworkHandler handler)
+    public void encodeWithSplitter(FriendlyByteBuf buf, ClientPacketListener handler)
     {
         // NO-OP
     }

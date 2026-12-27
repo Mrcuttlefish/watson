@@ -9,28 +9,32 @@ import eu.minemania.watson.db.WatsonBlockRegistery;
 import eu.minemania.watson.scheduler.SyncTaskQueue;
 import eu.minemania.watson.scheduler.tasks.AddBlockEditTask;
 import fi.dy.masa.malilib.network.IPluginClientPlayHandler;
+import fi.dy.masa.malilib.network.status.NetworkStateTracker;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.NbtComponent;
-import net.minecraft.entity.decoration.painting.PaintingEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.StringNbtReader;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.Holder;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.world.entity.decoration.painting.PaintingVariant;
+import net.minecraft.nbt.TagParser;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
 import org.apache.commons.lang3.ObjectUtils;
 
 import java.util.HashMap;
-import java.util.concurrent.atomic.AtomicReference;
 
-public abstract class PluginActionPacketHandler<T extends CustomPayload> implements IPluginClientPlayHandler<T>
+public abstract class PluginActionPacketHandler<T extends CustomPacketPayload> implements IPluginClientPlayHandler<T>
 {
-    public static final Identifier CHANNEL = Identifier.of("ledger","action");
+    public static final Identifier CHANNEL = Identifier.fromNamespaceAndPath("ledger","action");
     private boolean registered = false;
+    private final NetworkStateTracker tracker = new NetworkStateTracker(CHANNEL.toString());
+    private int failures;
 
     private final static PluginActionPacketHandler<PluginActionPacket.Payload> INSTANCE = new PluginActionPacketHandler<>()
     {
@@ -44,6 +48,24 @@ public abstract class PluginActionPacketHandler<T extends CustomPayload> impleme
     public static PluginActionPacketHandler<PluginActionPacket.Payload> getInstance()
     {
         return INSTANCE;
+    }
+
+    @Override
+    public NetworkStateTracker tracker()
+    {
+        return this.tracker;
+    }
+
+    @Override
+    public void tickFailures()
+    {
+        this.failures++;
+    }
+
+    @Override
+    public boolean checkFailures()
+    {
+        return this.failures < this.maxFailures();
     }
 
     @Override
@@ -91,38 +113,37 @@ public abstract class PluginActionPacketHandler<T extends CustomPayload> impleme
         String additionalData = content.getAdditionalData();
         int count = 1;
         String id = "";
-        AtomicReference<String> variant = new AtomicReference<>("");
+        String variant = "";
 
         WatsonBlock watsonBlock = WatsonBlockRegistery.getInstance().getWatsonBlockByName(!type.contains("break") ? newObj.toString() : oldObj.toString());
 
         if (!additionalData.isEmpty())
         {
-            try {
-                NbtCompound nbtCompound = StringNbtReader.parse(additionalData);
-                ItemStack itemStack = ItemStack.fromNbtOrEmpty(MinecraftClient.getInstance().world.getRegistryManager(), nbtCompound);
+            try
+            {
+                ClientLevel level = Minecraft.getInstance().level;
+                CompoundTag tag = TagParser.parseCompoundFully(additionalData);
+                ItemStack itemStack = level == null ? ItemStack.EMPTY :
+                        ItemStack.OPTIONAL_CODEC.parse(level.registryAccess().createSerializationContext(NbtOps.INSTANCE), tag).result().orElse(ItemStack.EMPTY);
 
                 if (!itemStack.isEmpty())
                 {
                     count = itemStack.getCount();
-                    id = itemStack.getRegistryEntry().getIdAsString();
-                    if (itemStack.getRegistryEntry().getIdAsString().equals("minecraft:painting")) {
-                        NbtComponent nbtComponent = itemStack.getOrDefault(DataComponentTypes.ENTITY_DATA, NbtComponent.DEFAULT);
-                        if (!nbtComponent.isEmpty())
-                        {
-                            nbtComponent.get(PaintingEntity.VARIANT_MAP_CODEC)
-                                    .result()
-                                    .ifPresent(
-                                            variantMap -> {
-                                                variant.set(variantMap.getIdAsString());
-                                            }
-                                    );
-                        }
+                    id = itemStack.typeHolder().getRegisteredName();
+                    Holder<PaintingVariant> painting = itemStack.get(DataComponents.PAINTING_VARIANT);
+                    if (painting != null)
+                    {
+                        variant = painting.getRegisteredName();
                     }
-                } else {
-                    Watson.logger.error("Failed to parse NBT data: " + additionalData);
                 }
-            } catch (CommandSyntaxException e) {
-                Watson.logger.error("Failed to parse NBT data: " + additionalData);
+                else
+                {
+                    Watson.logger.error("Failed to parse NBT data: {}", additionalData);
+                }
+            }
+            catch (CommandSyntaxException e)
+            {
+                Watson.logger.error("Failed to parse NBT data: {}", additionalData);
             }
         }
 
@@ -154,7 +175,7 @@ public abstract class PluginActionPacketHandler<T extends CustomPayload> impleme
     }
 
     @Override
-    public void encodeWithSplitter(PacketByteBuf buf, ClientPlayNetworkHandler handler)
+    public void encodeWithSplitter(FriendlyByteBuf buf, ClientPacketListener handler)
     {
         // NO-OP
     }
@@ -167,9 +188,6 @@ public abstract class PluginActionPacketHandler<T extends CustomPayload> impleme
 
     private void addDataIfNotEmpty(HashMap<String, Object> additionalDataMap, String key, Object value)
     {
-        if (value instanceof AtomicReference<?>) {
-            value = ((AtomicReference<?>) value).get();
-        }
         if (ObjectUtils.isNotEmpty(value))
         {
             additionalDataMap.put(key, value);

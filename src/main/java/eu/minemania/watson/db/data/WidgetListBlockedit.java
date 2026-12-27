@@ -2,15 +2,13 @@ package eu.minemania.watson.db.data;
 
 import java.util.Collection;
 import java.util.List;
-
 import com.google.common.collect.ImmutableList;
 import eu.minemania.watson.config.Configs;
 import eu.minemania.watson.gui.GuiBlockeditData;
 import eu.minemania.watson.selection.PlayereditUtils;
-import fi.dy.masa.malilib.gui.widgets.WidgetListBase;
-import net.minecraft.client.gui.DrawContext;
+import eu.minemania.watson.compat.ListWidget;
 
-public class WidgetListBlockedit extends WidgetListBase<BlockeditEntry, WidgetBlockeditEntry>
+public class WidgetListBlockedit extends ListWidget<BlockeditEntry, WidgetBlockeditEntry>
 {
     private static int lastScrollbarPosition;
 
@@ -26,9 +24,8 @@ public class WidgetListBlockedit extends WidgetListBase<BlockeditEntry, WidgetBl
     }
 
     @Override
-    public void drawContents(DrawContext drawContext, int mouseX, int mouseY, float partialTicks)
+    protected void onContentsDrawn()
     {
-        super.drawContents(drawContext, mouseX, mouseY, partialTicks);
         lastScrollbarPosition = this.scrollBar.getValue();
     }
 

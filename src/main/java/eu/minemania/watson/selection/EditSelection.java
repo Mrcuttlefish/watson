@@ -1,38 +1,31 @@
 package eu.minemania.watson.selection;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import eu.minemania.watson.client.Teleport;
 import eu.minemania.watson.config.Plugins;
 import eu.minemania.watson.db.BlockEdit;
 import eu.minemania.watson.db.BlockEditComparator;
 import eu.minemania.watson.db.BlockEditSet;
 import eu.minemania.watson.db.PlayereditSet;
-import eu.minemania.watson.render.RenderUtils;
 import fi.dy.masa.malilib.util.WorldUtils;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.client.render.BufferRenderer;
-import net.minecraft.client.render.BuiltBuffer;
-import net.minecraft.command.argument.EntityAnchorArgumentType;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.network.packet.c2s.play.ClientCommandC2SPacket;
-import net.minecraft.network.packet.c2s.play.PlayerMoveC2SPacket;
-import net.minecraft.server.command.ServerCommandSource;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
 import eu.minemania.watson.Watson;
+import eu.minemania.watson.render.LineBatch;
 import eu.minemania.watson.chat.ChatMessage;
 import eu.minemania.watson.config.Configs;
 import eu.minemania.watson.data.DataManager;
 import fi.dy.masa.malilib.gui.Message.MessageType;
 import fi.dy.masa.malilib.util.InfoUtils;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.render.BufferBuilder;
-import net.minecraft.client.render.Tessellator;
-
 import java.util.Calendar;
 import java.util.HashMap;
 import java.util.TreeSet;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.arguments.EntityAnchorArgument;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
 
 public class EditSelection
 {
@@ -103,8 +96,8 @@ public class EditSelection
 
     public BlockEditSet getBlockEditSet()
     {
-        MinecraftClient mc = MinecraftClient.getInstance();
-        PlayerEntity player = mc.player;
+        Minecraft mc = Minecraft.getInstance();
+        Player player = mc.player;
         if (player == null)
         {
             return null;
@@ -116,7 +109,7 @@ public class EditSelection
             idBuilder.append(serverIP);
         }
         idBuilder.append('/');
-        idBuilder.append(WorldUtils.getDimensionId(player.getWorld()));
+        idBuilder.append(WorldUtils.getDimensionId(player.level()));
         String id = idBuilder.toString();
 
         BlockEditSet edits = _edits.get(id);
@@ -128,50 +121,23 @@ public class EditSelection
         return edits;
     }
 
-    public void drawSelection()
+    public void drawSelection(LineBatch lines)
     {
         if (_selection != null && Configs.Edits.SELECTION_SHOWN.getBooleanValue() && (DataManager.getWorldPlugin().isEmpty() || DataManager.getWorldPlugin().equals(_selection.world)))
         {
-            Tessellator tesselator = Tessellator.getInstance();
-            BufferBuilder buffer = RenderUtils.startDrawingLines(tesselator);
-            BuiltBuffer builtBuffer;
-            RenderSystem.lineWidth(4.0F);
+            final double halfSize = 0.3;
+            final int color = 0xFFFF00FF;
+            double x = _selection.x + 0.5;
+            double y = _selection.y + 0.5;
+            double z = _selection.z + 0.5;
+            lines.add(x - halfSize, y, z, x + halfSize, y, z, color, 4F);
+            lines.add(x, y - halfSize, z, x, y + halfSize, z, color, 4F);
+            lines.add(x, y, z - halfSize, x, y, z + halfSize, color, 4F);
 
-            final float halfSize = 0.3f;
-            float x = _selection.x + 0.5f;
-            float y = _selection.y + 0.5f;
-            float z = _selection.z + 0.5f;
-            buffer.vertex(x - halfSize, y, z).color(255 / 255f, 0 / 255f, 255 / 255f, 128).normal(0, 0, 0);
-            buffer.vertex(x + halfSize, y, z).color(255 / 255f, 0 / 255f, 255 / 255f, 128).normal(0, 0, 0);
-            buffer.vertex(x, y - halfSize, z).color(255 / 255f, 0 / 255f, 255 / 255f, 128).normal(0, 0, 0);
-            buffer.vertex(x, y + halfSize, z).color(255 / 255f, 0 / 255f, 255 / 255f, 128).normal(0, 0, 0);
-            buffer.vertex(x, y, z - halfSize).color(255 / 255f, 0 / 255f, 255 / 255f, 128).normal(0, 0, 0);
-            buffer.vertex(x, y, z + halfSize).color(255 / 255f, 0 / 255f, 255 / 255f, 128).normal(0, 0, 0);
-            try {
-                builtBuffer = buffer.end();
-                BufferRenderer.drawWithGlobalProgram(builtBuffer);
-                builtBuffer.close();
-            } catch (Exception e) {
-                // Ignored
-            }
-
-            if (_selection.playereditSet != null)
+            BlockEdit previous = _selection.playereditSet == null ? null : _selection.playereditSet.getEditBefore(_selection);
+            if (previous != null)
             {
-                BlockEdit previous = _selection.playereditSet.getEditBefore(_selection);
-                if (previous != null)
-                {
-                    buffer = RenderUtils.startDrawingLines(tesselator);
-                    RenderSystem.lineWidth(3.0F);
-                    buffer.vertex(previous.x + 0.5f, previous.y + 0.5f, previous.z + 0.5f).color(255 / 255f, 0 / 255f, 255 / 255f, 128).normal(0, 0, 0);
-                    buffer.vertex(x, y, z).color(255 / 255f, 0 / 255f, 255 / 255f, 128).normal(0, 0, 0);
-                    try {
-                        builtBuffer = buffer.end();
-                        BufferRenderer.drawWithGlobalProgram(builtBuffer);
-                        builtBuffer.close();
-                    } catch (Exception e) {
-                        // Ignored
-                    }
-                }
+                lines.add(previous.x + 0.5, previous.y + 0.5, previous.z + 0.5, x, y, z, color, 3F);
             }
         }
     }
@@ -242,7 +208,7 @@ public class EditSelection
         }
     }
 
-    public void replay(String since, double speed, int radius, ServerCommandSource source)
+    public void replay(String since, double speed, int radius, CommandSourceStack source)
     {
         TreeSet<BlockEdit> edits = new TreeSet<>(new BlockEditComparator());
         long timing = DataManager.getTimeDiff(since);
@@ -264,8 +230,8 @@ public class EditSelection
             {
                 if (timing <= edit.time)
                 {
-                    Vec3d editPos = new Vec3d(edit.x, edit.y, edit.z);
-                    if (entity.getPos().isInRange(editPos, radius))
+                    Vec3 editPos = new Vec3(edit.x, edit.y, edit.z);
+                    if (entity.position().closerThan(editPos, radius))
                     {
                         edits.add(edit);
                     }
@@ -275,9 +241,9 @@ public class EditSelection
 
         if (!edits.isEmpty())
         {
-            MinecraftClient mc = MinecraftClient.getInstance();
-            PlayerEntity player = mc.player;
-            ClientPlayNetworkHandler networkHandler = mc.getNetworkHandler();
+            Minecraft mc = Minecraft.getInstance();
+            Player player = mc.player;
+            ClientPacketListener networkHandler = mc.getConnection();
             if (player == null || networkHandler == null)
             {
                 return;
@@ -295,17 +261,20 @@ public class EditSelection
 
     public void cancelReplay()
     {
-        thread.cancelReplay();
+        if (thread != null)
+        {
+            thread.cancelReplay();
+        }
     }
 }
 
 class ReplayThread implements Runnable {
     private volatile boolean exit = false;
     private final TreeSet<BlockEdit> edits;
-    private final MinecraftClient mc;
+    private final Minecraft mc;
     private final EditSelection editSelection;
     private final double speed;
-    public ReplayThread(TreeSet<BlockEdit> edits, MinecraftClient mc, EditSelection editSelection, double speed)
+    public ReplayThread(TreeSet<BlockEdit> edits, Minecraft mc, EditSelection editSelection, double speed)
     {
         this.edits = edits;
         this.mc = mc;
@@ -321,20 +290,20 @@ class ReplayThread implements Runnable {
             }
             try
             {
-                PlayerEntity player = mc.player;
-                ClientPlayNetworkHandler networkHandler = mc.getNetworkHandler();
-                double randX = MathHelper.clamp(edit.x + player.getRandom().nextDouble() * 16.0D, edit.x - 3, edit.x + 3);
-                double randY = MathHelper.clamp(edit.y + (double) (player.getRandom().nextInt(16)), edit.y - 3, edit.y + 3);
-                double randZ = MathHelper.clamp(edit.z + player.getRandom().nextDouble() * 16.0D, edit.z - 3, edit.z + 3);
-                player.startGliding();
-                networkHandler.sendPacket(new ClientCommandC2SPacket(player, ClientCommandC2SPacket.Mode.START_FALL_FLYING));
+                Player player = mc.player;
+                ClientPacketListener networkHandler = mc.getConnection();
+                double randX = Math.clamp(edit.x + player.getRandom().nextDouble() * 16.0D, edit.x - 3.0, edit.x + 3.0);
+                double randY = Math.clamp(edit.y + (double) (player.getRandom().nextInt(16)), edit.y - 3.0, edit.y + 3.0);
+                double randZ = Math.clamp(edit.z + player.getRandom().nextDouble() * 16.0D, edit.z - 3.0, edit.z + 3.0);
+                player.startFallFlying();
+                networkHandler.send(new ServerboundPlayerCommandPacket(player, ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
                 Teleport.teleport(randX, randY, randZ, edit.world);
                 Thread.sleep(50L);
-                player.lookAt(EntityAnchorArgumentType.EntityAnchor.EYES, new Vec3d(edit.x, edit.y, edit.z));
-                networkHandler.sendPacket(new PlayerMoveC2SPacket.LookAndOnGround(player.getYaw(), player.getPitch(), false, false));
+                player.lookAt(EntityAnchorArgument.Anchor.EYES, new Vec3(edit.x, edit.y, edit.z));
+                networkHandler.send(new ServerboundMovePlayerPacket.Rot(player.getYRot(), player.getXRot(), false, false));
                 editSelection.selectPosition(edit.x, edit.y, edit.z, edit.world, edit.amount);
-                player.stopGliding();
-                networkHandler.sendPacket(new ClientCommandC2SPacket(player, ClientCommandC2SPacket.Mode.START_FALL_FLYING));
+                player.stopFallFlying();
+                networkHandler.send(new ServerboundPlayerCommandPacket(player, ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
                 Thread.sleep((long) (10000L / speed) - 50L);
             }
             catch (InterruptedException e)

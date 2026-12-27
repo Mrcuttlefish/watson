@@ -11,17 +11,16 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import eu.minemania.watson.client.Teleport;
-import eu.minemania.watson.render.RenderUtils;
-import net.minecraft.client.render.*;
-
 import eu.minemania.watson.chat.ChatMessage;
 import eu.minemania.watson.config.Configs;
-import eu.minemania.watson.data.DataManager;
+import eu.minemania.watson.render.LineBatch;
 import eu.minemania.watson.render.OverlayRenderer;
+import eu.minemania.watson.data.DataManager;
 import eu.minemania.watson.selection.EditSelection;
 import fi.dy.masa.malilib.util.StringUtils;
 
@@ -31,14 +30,15 @@ public class BlockEditSet
     protected ArrayList<Annotation> annotations = new ArrayList<>();
     protected OreDB oreDB = new OreDB();
     protected int tpIndexAnno = 0;
+    private static final AtomicInteger revision = new AtomicInteger();
 
     @SuppressWarnings("MagicConstant")
     public synchronized int load(File file) throws Exception
     {
         try (BufferedReader reader = new BufferedReader(new FileReader(file)))
         {
-            Pattern editPattern = Pattern.compile("(\\d{4})-(\\d{2})-(\\d{2})\\|(\\d{2}):(\\d{2}):(\\d{2})\\|(\\w+)\\|(\\w+)\\|(minecraft:\\w+)\\|(-?\\d+)\\|(\\d+)\\|(-?\\d+)\\|(\\w+)\\|(\\d+)\\|?([\\w|\\W]+)?");
-            Pattern annoPattern = Pattern.compile("#(-?\\d+)\\|(\\d+)\\|(-?\\d+)\\|(\\w+)\\|(.*)");
+            Pattern editPattern = Pattern.compile("(\\d{4})-(\\d{2})-(\\d{2})\\|(\\d{2}):(\\d{2}):(\\d{2})\\|(\\w+)\\|(\\w+)\\|([\\w.-]+:[\\w./-]+)\\|(-?\\d+)\\|(-?\\d+)\\|(-?\\d+)\\|([\\w:./-]*)\\|(\\d+)\\|?([\\w|\\W]+)?");
+            Pattern annoPattern = Pattern.compile("#(-?\\d+)\\|(-?\\d+)\\|(-?\\d+)\\|([\\w:./-]*)\\|(.*)");
             Calendar time = Calendar.getInstance();
             String line;
             int edits = 0;
@@ -137,6 +137,7 @@ public class BlockEditSet
         playerEdits.clear();
         annotations.clear();
         oreDB.clear();
+        markChanged();
     }
 
     public synchronized BlockEdit findEdit(int x, int y, int z, String player)
@@ -230,6 +231,7 @@ public class BlockEditSet
         if (editsByPlayer != null)
         {
             playerEdits.remove(player.toLowerCase());
+            markChanged();
             getOreDB().removeDeposits(player);
             EditSelection edit = DataManager.getEditSelection();
             if (edit.getSelection() != null)
@@ -249,36 +251,36 @@ public class BlockEditSet
         }
     }
 
-    public synchronized void drawOutlines()
+    /** Increases with each change of the edits, so that others know when they have to update. */
+    public static int getRevision()
+    {
+        return revision.get();
+    }
+
+    public static void markChanged()
+    {
+        revision.incrementAndGet();
+    }
+
+    public synchronized void drawOutlines(LineBatch lines)
     {
         if (Configs.Outlines.OUTLINE_SHOWN.getBooleanValue())
         {
             for (PlayereditSet editsForPlayer : playerEdits.values())
             {
-                editsForPlayer.drawOutlines();
+                editsForPlayer.drawOutlines(lines);
             }
         }
     }
 
-    public synchronized void drawVectors()
+    public synchronized void drawVectors(LineBatch lines)
     {
         if (Configs.Edits.VECTOR_SHOWN.getBooleanValue())
         {
-            Tessellator tessellator = Tessellator.getInstance();
-            BufferBuilder buffer = RenderUtils.startDrawingLines(tessellator);
-            BuiltBuffer builtBuffer;
-            int nextColorIndex1 = 0;
+            int index = 0;
             for (PlayereditSet editsForPlayer : playerEdits.values())
             {
-                editsForPlayer.drawVectors(OverlayRenderer.KELLY_COLORS[nextColorIndex1], buffer);
-                nextColorIndex1 = (nextColorIndex1 + 1) % OverlayRenderer.KELLY_COLORS.length;
-            }
-            try {
-                builtBuffer = buffer.end();
-                BufferRenderer.drawWithGlobalProgram(builtBuffer);
-                builtBuffer.close();
-            } catch (Exception e) {
-                // Ignored
+                editsForPlayer.drawVectors(OverlayRenderer.KELLY_COLORS[index++ % OverlayRenderer.KELLY_COLORS.length], lines);
             }
         }
     }

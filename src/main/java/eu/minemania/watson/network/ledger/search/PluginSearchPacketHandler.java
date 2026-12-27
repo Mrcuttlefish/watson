@@ -5,18 +5,20 @@ import eu.minemania.watson.config.Configs;
 import eu.minemania.watson.data.LedgerSearch;
 import eu.minemania.watson.gui.GuiLedger.ButtonListenerRolledback.RolledbackMode;
 import fi.dy.masa.malilib.network.IPluginClientPlayHandler;
+import fi.dy.masa.malilib.network.status.NetworkStateTracker;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 import java.util.List;
 
-public abstract class PluginSearchPacketHandler<T extends CustomPayload> implements IPluginClientPlayHandler<T>
+public abstract class PluginSearchPacketHandler<T extends CustomPacketPayload> implements IPluginClientPlayHandler<T>
 {
-    public static final Identifier CHANNEL = Identifier.of("ledger","search");
+    public static final Identifier CHANNEL = Identifier.fromNamespaceAndPath("ledger","search");
     private boolean registered = false;
+    private final NetworkStateTracker tracker = new NetworkStateTracker(CHANNEL.toString());
+    private int failures;
 
     private final static PluginSearchPacketHandler<PluginSearchPacket> INSTANCE = new PluginSearchPacketHandler<>()
     {
@@ -30,6 +32,24 @@ public abstract class PluginSearchPacketHandler<T extends CustomPayload> impleme
     public static PluginSearchPacketHandler<PluginSearchPacket> getInstance()
     {
         return INSTANCE;
+    }
+
+    @Override
+    public NetworkStateTracker tracker()
+    {
+        return this.tracker;
+    }
+
+    @Override
+    public void tickFailures()
+    {
+        this.failures++;
+    }
+
+    @Override
+    public boolean checkFailures()
+    {
+        return this.failures < this.maxFailures();
     }
 
     @Override
@@ -88,7 +108,7 @@ public abstract class PluginSearchPacketHandler<T extends CustomPayload> impleme
     }
 
     @Override
-    public void encodeWithSplitter(PacketByteBuf buf, ClientPlayNetworkHandler handler)
+    public void encodeWithSplitter(FriendlyByteBuf buf, ClientPacketListener handler)
     {
         // NO-OP
     }

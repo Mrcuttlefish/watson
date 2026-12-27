@@ -4,7 +4,16 @@ import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Optional;
-
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import eu.minemania.watson.Watson;
 import eu.minemania.watson.config.Configs;
 import eu.minemania.watson.data.Actions;
@@ -15,19 +24,9 @@ import eu.minemania.watson.db.WatsonBlock;
 import eu.minemania.watson.db.data.BlockeditEntry;
 import fi.dy.masa.malilib.gui.Message.MessageType;
 import fi.dy.masa.malilib.util.InfoUtils;
-import fi.dy.masa.malilib.util.ItemType;
+import fi.dy.masa.malilib.util.data.ItemType;
 import fi.dy.masa.malilib.util.StringUtils;
 import it.unimi.dsi.fastutil.objects.Object2IntOpenHashMap;
-import net.minecraft.block.Block;
-import net.minecraft.block.Blocks;
-import net.minecraft.entity.EntityType;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.item.SpawnEggItem;
-import net.minecraft.registry.tag.EntityTypeTags;
-import net.minecraft.util.Identifier;
-import net.minecraft.registry.Registries;
 
 public class PlayereditUtils
 {
@@ -144,7 +143,7 @@ public class PlayereditUtils
 
     public static ItemStack getItemStack(String blocks)
     {
-        Block block = Registries.BLOCK.get(Identifier.tryParse(blocks));
+        Block block = BuiltInRegistries.BLOCK.getValue(Identifier.tryParse(blocks));
         if (block != Blocks.AIR)
         {
             if (block.equals(Blocks.WATER))
@@ -162,81 +161,36 @@ public class PlayereditUtils
         }
         else
         {
-            Item item = Registries.ITEM.get(Identifier.tryParse(blocks));
+            Item item = BuiltInRegistries.ITEM.getValue(Identifier.tryParse(blocks));
             if (item != Items.AIR)
             {
                 return new ItemStack(item);
             }
-            Optional<EntityType<?>> entityType = EntityType.get(blocks);
+            Optional<EntityType<?>> entityType = getEntityType(blocks);
             if (entityType.isPresent())
             {
                 EntityType<?> entity = entityType.get();
-                if (entity.equals(EntityType.PAINTING))
-                {
-                    return new ItemStack(Items.PAINTING);
-                }
-                else if (entity.equals(EntityType.LEASH_KNOT))
+                // Most item like entities (minecarts, boats, item frames, ...) share their id with the item,
+                // so only these need special casing.
+                if (entity == EntityTypes.LEASH_KNOT)
                 {
                     return new ItemStack(Items.LEAD);
                 }
-                else if (entity.equals(EntityType.ITEM_FRAME))
-                {
-                    return new ItemStack(Items.ITEM_FRAME);
-                }
-                else if (entity.equals(EntityType.MINECART))
-                {
-                    return new ItemStack(Items.MINECART);
-                }
-                else if (entity.equals(EntityType.CHEST_MINECART))
-                {
-                    return new ItemStack(Items.CHEST_MINECART);
-                }
-                else if (entity.equals(EntityType.FURNACE_MINECART))
-                {
-                    return new ItemStack(Items.FURNACE_MINECART);
-                }
-                else if (entity.equals(EntityType.HOPPER_MINECART))
-                {
-                    return new ItemStack(Items.HOPPER_MINECART);
-                }
-                else if (entity.equals(EntityType.TNT_MINECART))
-                {
-                    return new ItemStack(Items.TNT_MINECART);
-                }
-                else if (entity.isIn(EntityTypeTags.BOAT))
-                {
-                    return new ItemStack(Items.OAK_BOAT);
-                }
-                else if (entity.equals(EntityType.ARMOR_STAND))
-                {
-                    return new ItemStack(Items.ARMOR_STAND);
-                }
-                else if (entity.equals(EntityType.END_CRYSTAL))
-                {
-                    return new ItemStack(Items.END_CRYSTAL);
-                }
-                else
-                {
-                    if (entity.equals(EntityType.PLAYER))
-                    {
-                        return new ItemStack(SpawnEggItem.forEntity(EntityType.VILLAGER));
-                    }
-                    SpawnEggItem spawnEgg = SpawnEggItem.forEntity(entity);
-                    if (spawnEgg == null)
-                    {
-                        InfoUtils.showGuiMessage(MessageType.WARNING, "watson.error.entity.not_found", entity.getName().getString());
-                        if (Configs.Generic.DEBUG.getBooleanValue())
-                        {
-                            Watson.logger.warn(StringUtils.translate("watson.error.blockentity.not_found", blocks));
-                        }
-                        return new ItemStack(Items.BEDROCK);
-                    }
-
-                    return new ItemStack(spawnEgg);
-                }
+                return SpawnEggItem.byId(entity == EntityTypes.PLAYER ? EntityTypes.VILLAGER : entity).map(ItemStack::new).orElseGet(() -> notFound(blocks));
             }
         }
 
+        return notFound(blocks);
+    }
+
+    public static Optional<EntityType<?>> getEntityType(String name)
+    {
+        Identifier id = Identifier.tryParse(name);
+        return id == null ? Optional.empty() : BuiltInRegistries.ENTITY_TYPE.getOptional(id);
+    }
+
+    private static ItemStack notFound(String blocks)
+    {
         InfoUtils.showGuiMessage(MessageType.WARNING, "watson.error.blockentity.not_found", blocks);
         if (Configs.Generic.DEBUG.getBooleanValue())
         {

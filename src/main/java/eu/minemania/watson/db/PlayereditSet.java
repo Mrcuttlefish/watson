@@ -1,24 +1,26 @@
 package eu.minemania.watson.db;
 
 import java.io.PrintWriter;
-import java.util.*;
-
-import com.mojang.blaze3d.systems.RenderSystem;
-import eu.minemania.watson.data.DataManager;
-import eu.minemania.watson.render.RenderUtils;
-import eu.minemania.watson.selection.PlayereditUtils;
-import net.minecraft.client.render.*;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import eu.minemania.watson.config.Configs;
-import fi.dy.masa.malilib.util.data.Color4f;
-import net.minecraft.util.math.Vec3d;
+import eu.minemania.watson.data.DataManager;
+import eu.minemania.watson.render.BlockShapes;
+import eu.minemania.watson.render.LineBatch;
+import eu.minemania.watson.selection.PlayereditUtils;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.Vec3;
 
 public class PlayereditSet
 {
     protected String _player;
     protected TreeSet<BlockEdit> _edits = new TreeSet<>(new BlockEditComparator());
     protected boolean _visible = true;
-    protected static final double UNIT_VECTOR_ARROW_SIZE = 0.025;
-    protected static final double MAX_ARROW_SIZE = 0.5;
 
     public PlayereditSet(String player)
     {
@@ -61,6 +63,7 @@ public class PlayereditSet
     {
         _edits.add(edit);
         edit.playereditSet = this;
+        BlockEditSet.markChanged();
     }
 
     public synchronized int getBlockEditCount()
@@ -75,6 +78,7 @@ public class PlayereditSet
     public void setVisible(boolean visible)
     {
         _visible = visible;
+        BlockEditSet.markChanged();
     }
 
     public boolean isVisible()
@@ -82,123 +86,74 @@ public class PlayereditSet
         return _visible;
     }
 
-    public synchronized void drawOutlines()
+    public synchronized void drawOutlines(LineBatch lines)
     {
-        if (isVisible())
+        if (!isVisible())
         {
-            for (BlockEdit edit : _edits)
+            return;
+        }
+
+        List<BlockEdit> edits = new ArrayList<>();
+        Set<BlockPos> ores = new HashSet<>();
+        for (BlockEdit edit : _edits)
+        {
+            if (isInWorld(edit) && !isReverted(edit))
             {
-                if (DataManager.getWorldPlugin().isEmpty() || DataManager.getWorldPlugin().equals(edit.world))
+                edits.add(edit);
+                if (Configs.Outlines.ONLY_ORE_BLOCK.getBooleanValue() && BlockShapes.isOre(edit.block.getName()))
                 {
-                    Tessellator tessellator = Tessellator.getInstance();
-                    BufferBuilder buffer = RenderUtils.startDrawingLines(tessellator);
-                    BuiltBuffer builtBuffer;
-
-                    PlayereditUtils.getInstance().getRevertAction(edit, 0, edit.drawOutline(buffer));
-
-                    try {
-                        builtBuffer = buffer.end();
-                        BufferRenderer.drawWithGlobalProgram(builtBuffer);
-                        builtBuffer.close();
-                    } catch (Exception e) {
-                        // Ignored
-                    }
+                    ores.add(new BlockPos(edit.x, edit.y, edit.z));
                 }
+            }
+        }
+        for (BlockEdit edit : edits)
+        {
+            // When there was an ore at this position, then the other edits here would hide it
+            if (ores.isEmpty() || !ores.contains(new BlockPos(edit.x, edit.y, edit.z)) || BlockShapes.isOre(edit.block.getName()))
+            {
+                edit.drawOutline(lines);
             }
         }
     }
 
-    public synchronized void drawVectors(int intcolor, BufferBuilder buffer)
+    private static boolean isInWorld(BlockEdit edit)
     {
-        if (Configs.Edits.VECTOR_SHOWN.getBooleanValue() && isVisible() && !_edits.isEmpty())
+        return DataManager.getWorldPlugin().isEmpty() || DataManager.getWorldPlugin().equals(edit.world);
+    }
+
+    private static boolean isReverted(BlockEdit edit)
+    {
+        return !Boolean.parseBoolean(PlayereditUtils.getInstance().getRevertAction(edit, false, true));
+    }
+
+    public synchronized void drawVectors(int rgb, LineBatch lines)
+    {
+        if (!isVisible())
         {
-            Color4f color = Color4f.fromColor(intcolor, 1f);
+            return;
+        }
 
-            Vec3d unitX = new Vec3d(1, 0, 0);
-            Vec3d unitY = new Vec3d(0, 1, 0);
-
-            Iterator<BlockEdit> it = _edits.iterator();
-            if (it.hasNext())
+        BlockEdit prev = null;
+        for (BlockEdit next : _edits)
+        {
+            boolean show = next.isCreated() ? Configs.Edits.LINKED_CREATION.getBooleanValue() : Configs.Edits.LINKED_DESTRUCTION.getBooleanValue();
+            if (!isInWorld(next))
             {
-                BlockEdit prev = it.next();
-                if (!DataManager.getWorldPlugin().isEmpty() && !DataManager.getWorldPlugin().equals(prev.world))
+                continue;
+            }
+            if (prev == null)
+            {
+                prev = next;
+            }
+            else if (show)
+            {
+                Vec3 from = new Vec3(prev.x + 0.5, prev.y + 0.5, prev.z + 0.5);
+                Vec3 to = new Vec3(next.x + 0.5, next.y + 0.5, next.z + 0.5);
+                if (from.distanceTo(to) >= Configs.Edits.VECTOR_LENGTH.getDoubleValue())
                 {
-                    while (it.hasNext() && !DataManager.getWorldPlugin().equals(prev.world))
-                    {
-                        prev = it.next();
-                    }
+                    lines.addArrow(from, to, 0xFF000000 | rgb, 2F);
                 }
-                while (it.hasNext())
-                {
-                    BlockEdit next = it.next();
-                    if (!DataManager.getWorldPlugin().isEmpty() && !DataManager.getWorldPlugin().equals(next.world))
-                    {
-                        while (it.hasNext() && !DataManager.getWorldPlugin().equals(next.world))
-                        {
-                            next = it.next();
-                        }
-                        if (!DataManager.getWorldPlugin().equals(next.world))
-                        {
-                            return;
-                        }
-                    }
-                    boolean show = (next.isCreated() && Configs.Edits.LINKED_CREATION.getBooleanValue()) || (!next.isCreated() && Configs.Edits.LINKED_DESTRUCTION.getBooleanValue());
-                    if (show)
-                    {
-                        Vec3d pPos = new Vec3d(prev.x + 0.5, prev.y + 0.5, prev.z + 0.5);
-                        Vec3d nPos = new Vec3d(next.x + 0.5, next.y + 0.5, next.z + 0.5);
-                        //vector difference, from prev to next
-                        Vec3d diff = nPos.subtract(pPos);
-                        // Compute length. We want to scale the arrow heads by the length, so can't avoid the sqrt() here
-                        double length = diff.length();
-                        if (length >= (float) Configs.Edits.VECTOR_LENGTH.getDoubleValue())
-                        {
-                            RenderSystem.lineWidth(2f);
-                            buffer.vertex((float) pPos.x, (float) pPos.y, (float) pPos.z).color(color.r, color.g, color.b, color.a).normal(0,0,0);
-                            buffer.vertex((float) nPos.x, (float) nPos.y, (float) nPos.z).color(color.r, color.g, color.b, color.a).normal(0,0,0);
-
-                            // Length from arrow tip to midpoint of vector as a fraction of
-                            // the total vector length. Scale the arrow in proportion to the
-                            // square root of the length up to a maximum size.
-                            double arrowSize = UNIT_VECTOR_ARROW_SIZE * Math.sqrt(length);
-                            if (arrowSize > MAX_ARROW_SIZE)
-                            {
-                                arrowSize = MAX_ARROW_SIZE;
-                            }
-                            double arrowScale = arrowSize / length;
-                            // Position of the tip and tail of the arrow, sitting in the
-                            // middle of the vector.
-                            Vec3d tip = new Vec3d(pPos.x * (0.5 - arrowScale) + nPos.x * (0.5 + arrowScale), pPos.y * (0.5 - arrowScale) + nPos.y * (0.5 + arrowScale), pPos.z * (0.5 - arrowScale) + nPos.z * (0.5 + arrowScale));
-                            Vec3d tail = new Vec3d(pPos.x * (0.5 + arrowScale) + nPos.x * (0.5 - arrowScale), pPos.y * (0.5 + arrowScale) + nPos.y * (0.5 - arrowScale), pPos.z * (0.5 + arrowScale) + nPos.z * (0.5 - arrowScale));
-                            // Fin axes, perpendicular to vector. Scale by vector length.
-                            // If the vector is colinear with the Y axis, use the X axis for
-                            // the cross products to derive the fin directions.
-                            Vec3d fin1;
-                            if (Math.abs(unitY.dotProduct(diff)) > 0.9 * length)
-                            {
-                                fin1 = unitX.crossProduct(diff).normalize();
-                            }
-                            else
-                            {
-                                fin1 = unitY.crossProduct(diff).normalize();
-                            }
-
-                            Vec3d fin2 = fin1.crossProduct(diff).normalize();
-                            Vec3d draw1 = new Vec3d(fin1.x * arrowScale * length, fin1.y * arrowScale * length, fin1.z * arrowScale * length);
-                            Vec3d draw2 = new Vec3d(fin2.x * arrowScale * length, fin2.y * arrowScale * length, fin2.z * arrowScale * length);
-                            // Draw four fins
-                            buffer.vertex((float) tip.x, (float) tip.y, (float) tip.z).color(color.r, color.g, color.b, color.a).normal(0,0,0);
-                            buffer.vertex((float) (tail.x + draw1.x), (float) (tail.y + draw1.y), (float) (tail.z + draw1.z)).color(color.r, color.g, color.b, color.a).normal(0,0,0);
-                            buffer.vertex((float) tip.x, (float) tip.y, (float) tip.z).color(color.r, color.g, color.b, color.a).normal(0,0,0);
-                            buffer.vertex((float) (tail.x - draw1.x), (float) (tail.y - draw1.y), (float) (tail.z - draw1.z)).color(color.r, color.g, color.b, color.a).normal(0,0,0);
-                            buffer.vertex((float) tip.x, (float) tip.y, (float) tip.z).color(color.r, color.g, color.b, color.a).normal(0,0,0);
-                            buffer.vertex((float) (tail.x + draw2.x), (float) (tail.y + draw2.y), (float) (tail.z + draw2.z)).color(color.r, color.g, color.b, color.a).normal(0,0,0);
-                            buffer.vertex((float) tip.x, (float) tip.y, (float) tip.z).color(color.r, color.g, color.b, color.a).normal(0,0,0);
-                            buffer.vertex((float) (tail.x - draw2.x), (float) (tail.y - draw2.y), (float) (tail.z - draw2.z)).color(color.r, color.g, color.b, color.a).normal(0,0,0);
-                        }
-                        prev = next;
-                    }
-                }
+                prev = next;
             }
         }
     }

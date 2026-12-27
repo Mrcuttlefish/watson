@@ -1,61 +1,51 @@
 package eu.minemania.watson.mixin;
 
+import com.mojang.brigadier.StringReader;
+import eu.minemania.watson.chat.command.ClientCommandManager;
+import eu.minemania.watson.interfaces.ITextFieldWidget;
+import net.minecraft.client.gui.components.CommandSuggestions;
+import net.minecraft.client.gui.components.EditBox;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
-import org.spongepowered.asm.mixin.gen.Accessor;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import com.mojang.brigadier.ParseResults;
-import com.mojang.brigadier.StringReader;
-
-import eu.minemania.watson.chat.command.ClientCommandManager;
-import eu.minemania.watson.interfaces.ITextFieldWidget;
-import net.minecraft.client.gui.screen.ChatInputSuggestor;
-import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.command.CommandSource;
-
-@Mixin(ChatInputSuggestor.class)
+/** Allows client side commands to be longer than the chat limit */
+@Mixin(CommandSuggestions.class)
 public abstract class MixinCommandSuggestor
 {
-    @Accessor("textField")
-    abstract TextFieldWidget watson_getTextField();
     @Shadow
-    private ParseResults<CommandSource> parse;
+    @Final
+    private EditBox input;
 
     @Unique
-    private int oldMaxLength;
+    private int watson_oldMaxLength;
     @Unique
-    private boolean wasClientCommand = false;
+    private boolean watson_wasClientCommand = false;
 
-    @Inject(method = "refresh", at = @At("RETURN"))
-    public void onRefresh(CallbackInfo ci)
+    @Inject(method = "updateCommandInfo", at = @At("RETURN"))
+    private void watson_onUpdate(CallbackInfo ci)
     {
-        boolean isClientCommand;
-        if (parse == null)
+        String text = this.input.getValue();
+        boolean isClientCommand = false;
+        if (text.length() > 1 && text.charAt(0) == '/')
         {
-            isClientCommand = false;
-        }
-        else
-        {
-            StringReader reader = new StringReader(parse.getReader().getString());
-            reader.skip(); // /
-            String command = reader.canRead() ? reader.readUnquotedString() : "";
-            isClientCommand = ClientCommandManager.isClientSideCommand(command);
+            isClientCommand = ClientCommandManager.isClientSideCommand(new StringReader(text.substring(1)).readUnquotedString());
         }
 
-        if (isClientCommand && !wasClientCommand)
+        if (isClientCommand && !this.watson_wasClientCommand)
         {
-            wasClientCommand = true;
-            oldMaxLength = ((ITextFieldWidget) watson_getTextField()).clientcommands_getMaxLength();
-            watson_getTextField().setMaxLength(Math.max(oldMaxLength, 32500));
+            this.watson_wasClientCommand = true;
+            this.watson_oldMaxLength = ((ITextFieldWidget) this.input).clientcommands_getMaxLength();
+            this.input.setMaxLength(Math.max(this.watson_oldMaxLength, 32500));
         }
-        else if (!isClientCommand && wasClientCommand)
+        else if (!isClientCommand && this.watson_wasClientCommand)
         {
-            wasClientCommand = false;
-            watson_getTextField().setMaxLength(oldMaxLength);
+            this.watson_wasClientCommand = false;
+            this.input.setMaxLength(this.watson_oldMaxLength);
         }
     }
 }

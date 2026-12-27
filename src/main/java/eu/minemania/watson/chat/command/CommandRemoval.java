@@ -7,7 +7,6 @@ import com.mojang.brigadier.tree.ArgumentCommandNode;
 import com.mojang.brigadier.tree.CommandNode;
 import com.mojang.brigadier.tree.LiteralCommandNode;
 
-import net.minecraft.server.MinecraftServer;
 
 public class CommandRemoval
 {
@@ -28,17 +27,6 @@ public class CommandRemoval
         {
             throw new RuntimeException("Unable to get CommandNode fields", e);
         }
-    }
-
-    /**
-     * Remove the command with the given name from the given {@link MinecraftServer}
-     *
-     * @param server  The server to remove the command from
-     * @param command The name of the command to remove
-     */
-    public static void removeCommand(MinecraftServer server, String command)
-    {
-        removeCommand(server.getCommandManager().getDispatcher().getRoot(), command);
     }
 
     /**

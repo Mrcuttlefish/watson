@@ -2,17 +2,20 @@ package eu.minemania.watson.network.ledger.response;
 
 import fi.dy.masa.malilib.gui.Message;
 import fi.dy.masa.malilib.network.IPluginClientPlayHandler;
+import fi.dy.masa.malilib.network.status.NetworkStateTracker;
 import fi.dy.masa.malilib.util.InfoUtils;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.network.ClientPlayNetworkHandler;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.network.packet.CustomPayload;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 
-public abstract class PluginResponsePacketHandler<T extends CustomPayload> implements IPluginClientPlayHandler<T>
+public abstract class PluginResponsePacketHandler<T extends CustomPacketPayload> implements IPluginClientPlayHandler<T>
 {
-    public static final Identifier CHANNEL = Identifier.of("ledger","response");
+    public static final Identifier CHANNEL = Identifier.fromNamespaceAndPath("ledger","response");
     private boolean registered = false;
+    private final NetworkStateTracker tracker = new NetworkStateTracker(CHANNEL.toString());
+    private int failures;
 
     private final static PluginResponsePacketHandler<PluginResponsePacket.Payload> INSTANCE = new PluginResponsePacketHandler<>()
     {
@@ -26,6 +29,24 @@ public abstract class PluginResponsePacketHandler<T extends CustomPayload> imple
     public static PluginResponsePacketHandler<PluginResponsePacket.Payload> getInstance()
     {
         return INSTANCE;
+    }
+
+    @Override
+    public NetworkStateTracker tracker()
+    {
+        return this.tracker;
+    }
+
+    @Override
+    public void tickFailures()
+    {
+        this.failures++;
+    }
+
+    @Override
+    public boolean checkFailures()
+    {
+        return this.failures < this.maxFailures();
     }
 
     @Override
@@ -99,7 +120,7 @@ public abstract class PluginResponsePacketHandler<T extends CustomPayload> imple
     }
 
     @Override
-    public void encodeWithSplitter(PacketByteBuf buf, ClientPlayNetworkHandler handler)
+    public void encodeWithSplitter(FriendlyByteBuf buf, ClientPacketListener handler)
     {
         // NO-OP
     }

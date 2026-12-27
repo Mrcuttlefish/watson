@@ -3,27 +3,64 @@ package eu.minemania.watson.chat.command;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.concurrent.CompletableFuture;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import net.minecraft.network.chat.Component;
+import eu.minemania.watson.compat.ClientCommandSource;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.commands.CommandSource;
 
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ClientPlayerEntity;
-import net.minecraft.server.command.CommandOutput;
-import net.minecraft.server.command.ServerCommandSource;
-
-public class FakeCommandSource extends ServerCommandSource
+public class FakeCommandSource extends ClientCommandSource
 {
     private static final List<String> colors = Arrays.asList("black", "darkblue", "darkgreen", "darkaqua", "darkred", "darkpurple", "gold", "grey", "gray", "darkgrey", "darkgray", "blue", "green", "aqua", "red", "lightpurple", "yellow", "white");
     private static final List<String> styles = Arrays.asList("+", "/", "_", "-", "?");
 
-    public FakeCommandSource(ClientPlayerEntity player)
+    /** Shows the output of the commands in chat */
+    private static final CommandSource CHAT = new CommandSource()
     {
-        super(CommandOutput.DUMMY, player.getPos(), player.getRotationClient(), null, 0, player.getName().getString(), player.getDisplayName(), null, player);
+        @Override
+        public void sendSystemMessage(Component message)
+        {
+            Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(message);
+        }
+
+        @Override
+        public boolean acceptsSuccess()
+        {
+            return true;
+        }
+
+        @Override
+        public boolean acceptsFailure()
+        {
+            return true;
+        }
+
+        @Override
+        public boolean shouldInformAdmins()
+        {
+            return false;
+        }
+    };
+
+    public FakeCommandSource(LocalPlayer player)
+    {
+        super(CHAT, player);
     }
 
-    @Override
-    public Collection<String> getPlayerNames()
+    public static CompletableFuture<Suggestions> suggest(Collection<String> values, SuggestionsBuilder builder)
     {
-        return MinecraftClient.getInstance().getNetworkHandler().getPlayerList().stream().map(e -> e.getProfile().getName()).collect(Collectors.toList());
+        String remaining = builder.getRemainingLowerCase();
+        for (String value : values)
+        {
+            if (value.startsWith(remaining))
+            {
+                builder.suggest(value);
+            }
+        }
+        return builder.buildFuture();
     }
 
     public static Collection<String> getColor()

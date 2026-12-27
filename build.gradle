@@ -1,103 +1,119 @@
-import groovy.json.JsonSlurper
-
 plugins {
-	id 'fabric-loom' version '1.14-SNAPSHOT'
-	id 'maven-publish'
-	id 'com.modrinth.minotaur' version '2.+'
+	id 'net.fabricmc.fabric-loom' version '1.19.7' apply false
+	id 'com.modrinth.minotaur' version '2.+' apply false
 }
 
 def ENV = System.getenv()
-Object loadersResult = []
-if (ENV.LOADERS) {
-	def jsonSlurper = new JsonSlurper()
-	loadersResult = jsonSlurper.parseText(ENV.LOADERS)
-}
 
-group = project.group + "." + project.mod_id // http://maven.apache.org/guides/mini/guide-naming-conventions.html
-version = project.mod_version + '+' + project.minecraft_version_mod
+subprojects {
+	apply plugin: 'net.fabricmc.fabric-loom'
+	apply plugin: 'com.modrinth.minotaur'
 
-base {
-	archivesName = project.mod_file_name
-}
+	group = rootProject.group_base + '.' + rootProject.mod_id
+	version = rootProject.mod_version + '+' + project.minecraft_version_mod
 
-repositories {
-	mavenCentral()
-	maven {
-		url = 'https://masa.dy.fi/maven/sakura-ryoko'
-		content {
-			includeGroupAndSubgroups("fi.dy.masa")
+	base {
+		archivesName = rootProject.mod_file_name
+	}
+
+	repositories {
+		mavenCentral()
+		maven {
+			url = 'https://masa.dy.fi/maven/sakura-ryoko'
+			content {
+				includeGroupAndSubgroups('fi.dy.masa')
+			}
+		}
+		maven {
+			url = 'https://maven.terraformersmc.com/'
+			content {
+				includeGroupAndSubgroups('com.terraformersmc')
+			}
 		}
 	}
-	maven {
-		url = 'https://maven.terraformersmc.com/'
-		content {
-			includeGroupAndSubgroups("com.terraformersmc")
+
+	sourceSets {
+		main {
+			java.srcDir rootProject.file('src/main/java')
+			if (project.hasProperty("shared_sources")) {
+				java.srcDir rootProject.file("versions/${project.shared_sources}/src/main/java")
+			}
+			resources.srcDir rootProject.file('src/main/resources')
+			if (project.hasProperty("shared_sources")) {
+				resources.srcDir rootProject.file("versions/${project.shared_sources}/src/main/resources")
+			}
+		}
+		test {
+			java.srcDir rootProject.file('src/test/java')
 		}
 	}
-}
 
-dependencies {
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	mappings "net.fabricmc:yarn:${project.mappings_version}:v2"
-	modImplementation "net.fabricmc:fabric-loader:${project.fabric_loader_version}"
-	implementation "com.google.code.findbugs:jsr305:3+"
-
-	modImplementation "fi.dy.masa.malilib:malilib-fabric-${project.minecraft_version_malilib}:${project.malilib_version}"
-	modImplementation "com.terraformersmc:modmenu:${project.mod_menu_version}"
-}
-
-def CHANGELOG = ENV.CHANGELOG ?: "No changelog provided"
-def VERSION = project.mod_name + " " + project.version
-def mainFile = null
-
-processResources {
-	exclude '**/*.xcf'
-	exclude '**/xcf'
-
-	// this will ensure that this task is redone when the versions change.
-	inputs.property "mod_version", project.version
-	inputs.property "malilib_mod_version", project.malilib_mod_version
-	inputs.property "minecraft_version_dependency", project.minecraft_version_dependency
-
-	filesMatching("fabric.mod.json") {
-		expand inputs.properties
-	}
-}
-
-tasks.withType(JavaCompile).configureEach {
-	it.options.encoding = "UTF-8"
-	it.options.release = 21
-}
-
-java {
-	sourceCompatibility = JavaVersion.VERSION_21
-	targetCompatibility = JavaVersion.VERSION_21
-}
-
-jar {
-	from "LICENSE.md"
-}
-
-modrinth {
-	projectId = project.project_slug
-	versionName = VERSION
-	versionType = "release"
-	changelog = CHANGELOG
-	gameVersions = [project.minecraft_version]
-	loaders = loadersResult
-	uploadFile = remapJar
 	dependencies {
-		required.project "malilib"
-	}
-	debugMode = project.modrinth_debug.toBoolean()
-}
+		minecraft "com.mojang:minecraft:${project.minecraft_version}"
+		implementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
+		implementation 'com.google.code.findbugs:jsr305:3.0.2'
 
-tasks.modrinth.doLast {
-	if (tasks.modrinth.wasUploadSuccessful()) {
-		println "Modrinth Download = https://modrinth.com/mod/" + project.project_slug + "/version/" + project.version
-	}
-}
+		implementation("fi.dy.masa.malilib:malilib-fabric-${project.minecraft_version_malilib}:${project.malilib_version}") {
+			// already bundled in the malilib jar, and not hosted on its maven
+			exclude group: 'me.fallenbreath'
+		}
+		// Mod Menu is optional at runtime
+		compileOnly("com.terraformersmc:modmenu:${project.mod_menu_version}") {
+			transitive = false
+		}
 
-task publishMod {
-	dependsOn 'modrinth'
+		testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+		testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+	}
+
+	processResources {
+		exclude '**/*.xcf'
+		exclude '**/xcf'
+
+		// this will ensure that this task is redone when the versions change.
+		inputs.property 'mod_version', project.version
+		inputs.property 'malilib_mod_version', project.malilib_mod_version
+		inputs.property 'minecraft_version_dependency', project.minecraft_version_dependency
+
+		filesMatching('fabric.mod.json') {
+			expand inputs.properties
+		}
+	}
+
+	tasks.withType(JavaCompile).configureEach {
+		it.options.encoding = 'UTF-8'
+		it.options.release = 25
+		it.options.compilerArgs.addAll(['-Xmaxerrs', '2000'])
+	}
+
+	java {
+		sourceCompatibility = JavaVersion.VERSION_25
+		targetCompatibility = JavaVersion.VERSION_25
+	}
+
+	jar {
+		from rootProject.file('LICENSE.md')
+	}
+
+	test {
+		useJUnitPlatform()
+	}
+
+	modrinth {
+		projectId = rootProject.project_slug
+		versionName = rootProject.mod_name + ' ' + project.version
+		versionType = 'release'
+		changelog = ENV.CHANGELOG ?: 'No changelog provided'
+		gameVersions = project.minecraft_versions_publish.split(',').toList()
+		loaders = ENV.LOADERS ? new groovy.json.JsonSlurper().parseText(ENV.LOADERS) : ['fabric']
+		uploadFile = jar
+		dependencies {
+			required.project 'malilib'
+		}
+		debugMode = rootProject.modrinth_debug.toBoolean()
+	}
+
+	tasks.register('publishMod') {
+		dependsOn 'modrinth'
+	}
 }
